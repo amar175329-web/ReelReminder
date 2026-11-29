@@ -83,6 +83,7 @@ fun ReelPoster(
     showCountdown: Boolean = false,
     canDelete: Boolean = false,
     onPlay: (() -> Unit)? = null,
+    onPreview: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onToggleDone: (() -> Unit)? = null,
     onTogglePause: (() -> Unit)? = null,
@@ -209,6 +210,15 @@ fun ReelPoster(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false }
                         ) {
+                            if (onPreview != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Preview here") },
+                                    onClick = {
+                                        menuOpen = false
+                                        onPreview()
+                                    }
+                                )
+                            }
                             if (onClick != null) {
                                 DropdownMenuItem(
                                     text = { Text("Edit") },

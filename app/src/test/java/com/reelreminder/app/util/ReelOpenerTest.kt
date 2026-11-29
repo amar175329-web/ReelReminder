@@ -121,4 +121,53 @@ class ReelOpenerTest {
         assertTrue(opener.open(12L) is OpenResult.MissingLink)
         assertEquals(0, calls.size)
     }
+
+    @Test
+    fun openDirectExternalBypassesInAppPlayerAndOpensInstagramDirectly() = runBlocking {
+        val reel = Reel(id = 25L, url = "https://www.instagram.com/reel/DgP7wyit_IC/", note = "Saved")
+        val calls = mutableListOf<LaunchCall>()
+
+        val opener = ReelOpener(
+            loadReelById = { reel },
+            getOpenMethod = { OpenMethod.IN_APP_PLAYER },
+            launcher = object : ReelLaunchDelegate {
+                override fun launch(method: OpenMethod, reelId: Long, shortcode: String, uri: String): Boolean {
+                    calls.add(LaunchCall(method, reelId, shortcode, uri))
+                    return true
+                }
+            },
+            logger = {}
+        )
+
+        val result = opener.openDirectExternal(25L)
+        assertTrue(result is OpenResult.Opened)
+        assertEquals(1, calls.size)
+        assertEquals(OpenMethod.M2_INSTAGRAM_HTTPS, calls[0].method)
+        assertEquals("https://www.instagram.com/reel/DgP7wyit_IC/", calls[0].uri)
+    }
+
+    @Test
+    fun openForPlayHonorsTapActionInstagramVsInAppPreview() = runBlocking {
+        val reel = Reel(id = 26L, url = "https://www.instagram.com/reel/DgP7wyit_IC/", note = "Saved")
+        val calls = mutableListOf<LaunchCall>()
+
+        val opener = ReelOpener(
+            loadReelById = { reel },
+            getOpenMethod = { OpenMethod.M2_INSTAGRAM_HTTPS },
+            launcher = object : ReelLaunchDelegate {
+                override fun launch(method: OpenMethod, reelId: Long, shortcode: String, uri: String): Boolean {
+                    calls.add(LaunchCall(method, reelId, shortcode, uri))
+                    return true
+                }
+            },
+            logger = {}
+        )
+
+        opener.openForPlay(26L, TapAction.INSTAGRAM)
+        opener.openForPlay(26L, TapAction.IN_APP_PREVIEW)
+
+        assertEquals(2, calls.size)
+        assertEquals(OpenMethod.M2_INSTAGRAM_HTTPS, calls[0].method)
+        assertEquals(OpenMethod.IN_APP_PLAYER, calls[1].method)
+    }
 }

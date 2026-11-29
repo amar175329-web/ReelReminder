@@ -10,6 +10,11 @@ import android.util.Log
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.ui.theme.ThemeMode
 
+enum class TapAction(val label: String) {
+    INSTAGRAM("Instagram (default)"),
+    IN_APP_PREVIEW("In-app preview")
+}
+
 enum class OpenMethod(val label: String, val description: String) {
     M1_DEEP_LINK(
         label = "M1: Instagram deep link",
@@ -86,6 +91,30 @@ class ReelOpener(
         }
     }
 
+    /**
+     * Issue 25: Notification tap always opens Instagram directly (never in-app screen first),
+     * honoring M1/M2/M3 Debug open method and falling back to M2_INSTAGRAM_HTTPS if set to IN_APP_PLAYER.
+     */
+    suspend fun openDirectExternal(reelId: Long): OpenResult {
+        val selected = getOpenMethod()
+        val externalMethod = if (selected == OpenMethod.IN_APP_PLAYER) {
+            OpenMethod.M2_INSTAGRAM_HTTPS
+        } else {
+            selected
+        }
+        return open(reelId, overrideMethod = externalMethod)
+    }
+
+    /**
+     * Issue 26: Play buttons follow TapAction (default = Instagram direct).
+     */
+    suspend fun openForPlay(reelId: Long, tapAction: TapAction): OpenResult {
+        return when (tapAction) {
+            TapAction.INSTAGRAM -> openDirectExternal(reelId)
+            TapAction.IN_APP_PREVIEW -> open(reelId, overrideMethod = OpenMethod.IN_APP_PLAYER)
+        }
+    }
+
     private fun buildUri(method: OpenMethod, parsed: ParsedInstagramReel): String {
         return when (method) {
             OpenMethod.M1_DEEP_LINK -> {
@@ -111,6 +140,20 @@ object DebugPrefs {
     private const val PREFS_NAME = "reelreminder_debug"
     private const val KEY_OPEN_METHOD = "open_method"
     private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_TAP_ACTION = "tap_action"
+
+    fun getTapAction(context: Context): TapAction {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_TAP_ACTION, TapAction.INSTAGRAM.name)
+        return TapAction.entries.firstOrNull { it.name == saved } ?: TapAction.INSTAGRAM
+    }
+
+    fun setTapAction(context: Context, action: TapAction) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TAP_ACTION, action.name)
+            .apply()
+    }
 
     fun getOpenMethod(context: Context): OpenMethod {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -26,11 +26,14 @@ import androidx.compose.ui.unit.sp
 import com.reelreminder.app.ui.theme.ThemeMode
 import com.reelreminder.app.util.OpenMethod
 import com.reelreminder.app.util.ShareDiagnosticSnapshot
+import com.reelreminder.app.util.TapAction
 
 @Composable
 fun SettingsDialog(
     themeMode: ThemeMode,
     onSelectThemeMode: (ThemeMode) -> Unit,
+    tapAction: TapAction,
+    onSelectTapAction: (TapAction) -> Unit,
     selectedMethod: OpenMethod,
     lastShared: ShareDiagnosticSnapshot?,
     onSelectMethod: (OpenMethod) -> Unit,
@@ -75,6 +78,33 @@ fun SettingsDialog(
                         )
                         Text(
                             text = mode.label,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
+                }
+                HorizontalDivider()
+                Text(
+                    text = "Tap action",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                TapAction.entries.forEach { action ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectTapAction(action) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = action == tapAction,
+                            onClick = { onSelectTapAction(action) }
+                        )
+                        Text(
+                            text = action.label,
                             fontWeight = FontWeight.Medium,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(start = 6.dp)

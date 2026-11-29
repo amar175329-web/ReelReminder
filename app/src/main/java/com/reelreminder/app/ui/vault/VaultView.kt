@@ -77,6 +77,7 @@ fun VaultView(
     onSelectCategory: (Category?) -> Unit,
     onAddCategory: (String) -> Unit,
     onPlayReel: (Reel) -> Unit,
+    onPreviewReel: (Reel) -> Unit = {},
     onDeleteReel: (Reel) -> Unit,
     onEditReel: (Reel) -> Unit,
     modifier: Modifier = Modifier
@@ -89,6 +90,7 @@ fun VaultView(
             reels = reels.filter { it.categoryId == selectedCategory.id },
             onBack = { onSelectCategory(null) },
             onPlayReel = onPlayReel,
+            onPreviewReel = onPreviewReel,
             onDeleteReel = onDeleteReel,
             onEditReel = onEditReel,
             modifier = modifier
@@ -330,6 +332,7 @@ private fun CategoryDetailView(
     reels: List<Reel>,
     onBack: () -> Unit,
     onPlayReel: (Reel) -> Unit,
+    onPreviewReel: (Reel) -> Unit = {},
     onDeleteReel: (Reel) -> Unit,
     onEditReel: (Reel) -> Unit,
     modifier: Modifier = Modifier
@@ -445,6 +448,7 @@ private fun CategoryDetailView(
                             playButtonSize = 46.dp,
                             canDelete = true,
                             onPlay = { onPlayReel(reel) },
+                            onPreview = { onPreviewReel(reel) },
                             onDelete = { onDeleteReel(reel) },
                             onClick = { onEditReel(reel) }
                         )
@@ -467,6 +471,7 @@ private fun CategoryDetailView(
                             playButtonSize = 46.dp,
                             canDelete = true,
                             onPlay = { onPlayReel(reel) },
+                            onPreview = { onPreviewReel(reel) },
                             onDelete = { onDeleteReel(reel) },
                             onClick = { onEditReel(reel) }
                         )

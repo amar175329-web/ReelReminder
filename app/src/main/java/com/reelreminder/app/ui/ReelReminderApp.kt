@@ -66,6 +66,7 @@ import com.reelreminder.app.util.OpenMethod
 import com.reelreminder.app.util.OpenResult
 import com.reelreminder.app.util.ReelOpener
 import com.reelreminder.app.util.ShareDiagnosticsStore
+import com.reelreminder.app.util.TapAction
 import com.reelreminder.app.util.TodayGrouping
 import kotlinx.coroutines.launch
 
@@ -104,6 +105,7 @@ fun ReelReminderApp(
     var showStats by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
     var selectedOpenMethod by remember { mutableStateOf(DebugPrefs.getOpenMethod(context)) }
+    var selectedTapAction by remember { mutableStateOf(DebugPrefs.getTapAction(context)) }
     var activePlayerReelId by rememberSaveable { mutableStateOf<Long?>(null) }
     var activePlayerReel by remember { mutableStateOf<Reel?>(null) }
 
@@ -213,12 +215,23 @@ fun ReelReminderApp(
 
     val onPlayReel: (Reel) -> Unit = { reel ->
         coroutineScope.launch {
-            when (reelOpener.open(reel.id)) {
+            when (reelOpener.openForPlay(reel.id, selectedTapAction)) {
                 is OpenResult.MissingLink -> {
                     snackbarHostState.showSnackbar("Not saved: this reel has no link")
                 }
                 is OpenResult.LaunchFailed -> {
                     snackbarHostState.showSnackbar("Could not open reel")
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    val onPreviewReel: (Reel) -> Unit = { reel ->
+        coroutineScope.launch {
+            when (reelOpener.open(reel.id, overrideMethod = OpenMethod.IN_APP_PLAYER)) {
+                is OpenResult.MissingLink -> {
+                    snackbarHostState.showSnackbar("Not saved: this reel has no link")
                 }
                 else -> Unit
             }
@@ -304,6 +317,7 @@ fun ReelReminderApp(
                         showSheet = true
                     },
                     onPlayReel = onPlayReel,
+                    onPreviewReel = onPreviewReel,
                     onToggleDone = viewModel::toggleDone,
                     onTogglePause = viewModel::togglePause,
                     onDeleteReel = onDeleteWithUndo,
@@ -338,6 +352,7 @@ fun ReelReminderApp(
                     onSelectCategory = viewModel::selectCategory,
                     onAddCategory = viewModel::addCategory,
                     onPlayReel = onPlayReel,
+                    onPreviewReel = onPreviewReel,
                     onDeleteReel = onDeleteWithUndo,
                     onEditReel = { reel ->
                         editingId = reel.id
@@ -432,6 +447,11 @@ fun ReelReminderApp(
         SettingsDialog(
             themeMode = themeMode,
             onSelectThemeMode = onThemeModeChange,
+            tapAction = selectedTapAction,
+            onSelectTapAction = { action ->
+                selectedTapAction = action
+                DebugPrefs.setTapAction(context, action)
+            },
             selectedMethod = selectedOpenMethod,
             lastShared = lastShared,
             onSelectMethod = { method ->
