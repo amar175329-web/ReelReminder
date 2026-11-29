@@ -56,6 +56,13 @@
             android:name=".PlayerActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".OpenReelTrampolineActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <receiver
             android:name=".alarm.AlarmReceiver"
             android:exported="false" />

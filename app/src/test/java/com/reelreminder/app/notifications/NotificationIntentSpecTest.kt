@@ -16,9 +16,9 @@ class NotificationIntentSpecTest {
         assertEquals(102, spec2.requestCode)
         assertEquals(103, spec3.requestCode)
 
-        assertEquals("reelreminder://reel/101", spec1.dataUri)
-        assertEquals("reelreminder://reel/102", spec2.dataUri)
-        assertEquals("reelreminder://reel/103", spec3.dataUri)
+        assertEquals("reelreminder://open/101", spec1.dataUri)
+        assertEquals("reelreminder://open/102", spec2.dataUri)
+        assertEquals("reelreminder://open/103", spec3.dataUri)
 
         assertNotEquals(spec1.dataUri, spec2.dataUri)
         assertNotEquals(spec2.dataUri, spec3.dataUri)
