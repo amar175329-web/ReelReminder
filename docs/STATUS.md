@@ -14,4 +14,4 @@
   - GitHub Actions workflow push: **NOT RUN** (`gh` OAuth token lacks `workflow` scope; owner also requested local-only APK builds until release signing is configured).
 
 ## Next Step
-- Install the locally-built `v6.0` APK directly over the existing app and report physical device results from `docs/DEVICE_CHECKLIST.md` (A1–D3).
+- **STOP at Milestone A2 Gate (`v6-mA2`, `versionCode = 3`):** Owner tests Issues 25–27 on physical phone (notification tap opens Instagram directly, Play opens Instagram directly, "Preview here" in menu + `Settings > Tap action`, notification shows note/default title + collection body with zero raw URL). Logo untouched until after A2 passes.

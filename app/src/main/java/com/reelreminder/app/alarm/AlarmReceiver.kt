@@ -29,16 +29,17 @@ class AlarmReceiver : BroadcastReceiver() {
                 val app = context.applicationContext as ReelReminderApplication
                 val reel = app.repository.get(reelId) ?: return@launch
                 if (reel.paused) return@launch
+                val collectionName = app.repository.getCategory(reel.categoryId)?.name
 
                 if (isSnooze) {
                     // A snooze is a one-off echo of an existing notification.
-                    runCatching { NotificationHelper.showReminder(context, reel) }
+                    runCatching { NotificationHelper.showReminder(context, reel, collectionName) }
                     return@launch
                 }
 
                 if (reel.done) return@launch
 
-                runCatching { NotificationHelper.showReminder(context, reel) }
+                runCatching { NotificationHelper.showReminder(context, reel, collectionName) }
 
                 when (reel.scheduleType) {
                     ScheduleType.ONCE -> {

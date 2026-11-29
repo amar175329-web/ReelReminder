@@ -27,6 +27,16 @@ Source: real-device testing by the owner (labels: REAL = observed by owner). Do 
 | 22 | D | Website on Vercel (landing, download, privacy, design preview) | TODO |
 | 23 | D | APK release with checksum; install-over-existing check | TODO |
 | 24 | D | Handover docs + final report (A to K) | TODO |
+| 25 | A2 | Notification tap opens Instagram directly (trampoline activity) | PARTIAL |
+| 26 | A2 | Play buttons open Instagram directly + Preview here + Tap action setting | PARTIAL |
+| 27 | A2 | Notification text: note/default title + collection body, never raw URL | PARTIAL |
+| 28 | B | Remove ALL pink/lavender; explicit teal/white Material colorScheme + glass sheets | TODO |
+| 29 | B | System bars: dark icons in every light window, safe sheet/nav insets | TODO |
+| 30 | B | Real stats: new install = 0, fired != watched, fix 1 day / Morning 1 bug | TODO |
+| 31 | B | Fix broken arrow in Tip text (plain words) | TODO |
+| 32 | B | In-app player: fix Instagram embed layout glitch or mark KNOWN GLITCH | TODO |
+| 33 | B | New logo from assets/logo_new.png (header, adaptive icon, monochrome, site) | TODO |
+| 34 | B | Microcopy sweep: sentence case, no raw URLs in UI, no broken symbols | TODO |
 
 ## Milestone A: exact reel (CRITICAL, do first)
 ### 1. Play opens a different reel (REAL, owner: "a new reel I never saved opens, Instagram just opens")
@@ -103,3 +113,39 @@ GitHub Actions on push/PR: lint, unit tests, assembleDebug, gitleaks, dependency
 GitHub Release (tag v6.x) with the APK and SHA256SUMS. Be honest: debug-signed unless a release keystore exists (ADR-7). Verify: `curl -sIL <url>` returns 200 and a plausible size; downloaded sha256 matches. Install-over-existing check (see 11).
 ### 24. Handover
 Update STATUS, DECISIONS, RUNBOOK; final report in the 00_CORE_PROMPT A to K format; ONE next step.
+
+
+## Milestone A2: Direct Instagram Open & Clean Notifications (Owner Feedback)
+### 25. Notification tap opens Instagram directly
+Fix: PendingIntent -> transparent trampoline activity (`NoDisplay` theme, `finish()` in `onCreate`) that loads the reel BY ID, calls `ReelOpener` with the default open method, falls back to the browser if Instagram is missing, shows "Not saved" if no link. Unique `requestCode` and data URI per reel.
+Acceptance: unit test; DEVICE: 3 reminders at +2/+3/+4 min each open Instagram on their own reel, with phone locked and app killed.
+
+### 26. Play buttons open Instagram directly + "Preview here" + Tap action setting
+Fix: Play buttons behave the same (open Instagram directly). In-app preview only as "Preview here" in the reel menu. Settings > "Tap action": Instagram (default) / In-app preview.
+Acceptance: unit test; DEVICE: Play opens Instagram directly; "Preview here" opens in-app preview; switching Tap action works.
+
+### 27. Notification text (never show raw URL)
+Fix: title = user note (else "Time for your reel"), body = collection name + "Tap to open in Instagram". Never show the raw URL.
+Acceptance: unit test; DEVICE: notification shows note/default title and collection body without any URL.
+
+## Milestone B Follow-ups (28 to 34 — merge into Milestone B after A2 passes)
+### 28. Remove ALL pink and lavender
+Fix: Explicit Material colorScheme (surface/surfaceContainer = white or `#F1F8F7`, surfaceTint = Transparent, primary `#0A7F86`, secondary/tertiary teal, outline `#CFE3E1`, scrim `#04201F` at 40%). Glass bottom sheets for dialogs/pickers. Acceptance: grep finds 0 Material default pink/lavender colors; owner screenshots show no pink/purple.
+
+### 29. System bars & sheet insets
+Fix: In light theme use dark status-bar AND navigation-bar icons in every window (sheets, dialogs, player). Sheets must not draw under status bar; Cancel and Save fully above nav bar; Today bottom padding so Coming up never hides behind floating nav.
+
+### 30. Stats must be real
+Fix: New install = 0 streak; a fired reminder is NOT watched; only Done or Mark watched counts. Investigate why "1 day" and "Morning 1" showed with no reels; fix the cause; make Stats and Today counts agree.
+
+### 31. Fix broken arrow in Tip text
+Fix: Use plain words: Share, then "Share to...".
+
+### 32. In-app player embed layout glitch
+Fix: Fix Instagram embed layout glitch (white "View more" bar over video, empty space) or mark KNOWN GLITCH.
+
+### 33. New logo (waits for owner approval after 25–27)
+Fix: Wire `assets/logo_pack/logo_new.png` to header, adaptive icon (`<background>`, `<foreground>`, `<monochrome>`), monochrome white notification icon, site favicon and prototype. Remove old logo files.
+
+### 34. Microcopy sweep
+Fix: Sentence case, no raw URLs in UI, no broken symbols.

@@ -13,7 +13,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.reelreminder.app.PlayerActivity
+import com.reelreminder.app.OpenReelTrampolineActivity
 import com.reelreminder.app.R
 import com.reelreminder.app.alarm.NotificationActionReceiver
 import com.reelreminder.app.data.Reel
@@ -25,6 +25,27 @@ data class NotificationIntentSpec(
     val dataUri: String
 )
 
+data class NotificationCopy(
+    val title: String,
+    val body: String
+)
+
+/**
+ * Issue 27: Formats notification title and body without ever exposing the raw reel URL.
+ */
+object NotificationContentFormatter {
+    fun format(note: String, collectionName: String?): NotificationCopy {
+        val title = note.trim().ifEmpty { "Time for your reel" }
+        val cleanCollection = collectionName?.trim().orEmpty()
+        val body = if (cleanCollection.isEmpty()) {
+            "Tap to open in Instagram"
+        } else {
+            "$cleanCollection · Tap to open in Instagram"
+        }
+        return NotificationCopy(title = title, body = body)
+    }
+}
+
 object NotificationHelper {
     const val CHANNEL_ID = "reel_reminders"
 
@@ -32,7 +53,7 @@ object NotificationHelper {
         return NotificationIntentSpec(
             reelId = reelId,
             requestCode = reelId.toInt(),
-            dataUri = "reelreminder://reel/$reelId"
+            dataUri = "reelreminder://open/$reelId"
         )
     }
 
@@ -83,7 +104,7 @@ object NotificationHelper {
         }
     }
 
-    fun showReminder(context: Context, reel: Reel) {
+    fun showReminder(context: Context, reel: Reel, collectionName: String? = null) {
         createChannel(context)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -98,15 +119,13 @@ object NotificationHelper {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
 
-        val title = reel.note.ifBlank {
-            context.getString(R.string.notification_default_title)
-        }
+        val copy = NotificationContentFormatter.format(reel.note, collectionName)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_reel)
-            .setContentTitle(title)
-            .setContentText(reel.url)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(reel.url))
+            .setContentTitle(copy.title)
+            .setContentText(copy.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(copy.body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -126,11 +145,11 @@ object NotificationHelper {
             )
 
         val spec = buildPlayerIntentSpec(reel.id)
-        val playerIntent = PlayerActivity.createIntent(context, reel.id)
+        val trampolineIntent = OpenReelTrampolineActivity.createIntent(context, reel.id)
         val contentIntent = PendingIntent.getActivity(
             context,
             spec.requestCode,
-            playerIntent,
+            trampolineIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         builder.setContentIntent(contentIntent)

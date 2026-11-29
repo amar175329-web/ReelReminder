@@ -57,3 +57,16 @@
   - Vercel deploy: `NOT RUN` (requires interactive `vercel login`).
   - GitHub Actions CI workflow push: `NOT RUN` (`gh` token lacks `workflow` OAuth scope; local build + release used per owner instruction).
 - **Label:** REAL (code, lint, unit tests, gitleaks, local v6.0 APK build) | NOT RUN (physical device tests A1–D3, Vercel deploy, Lighthouse, CI workflow)
+
+## Milestone A Owner Device Feedback (2026-11-29)
+- **Source:** Physical device test reported by owner.
+- **Result:** REAL — in-app player showed the exact Reel ID (`DgP7wyit_IC` matched the notification URL) and the exact reel opened. No per-method table given -> recorded as PARTIAL, Debug selector kept.
+- **Requested change:** Tapping a notification and Play buttons must open Instagram DIRECTLY (Issues 25–27), followed by `v6-mA2` pre-release gate.
+- **Label:** REAL (exact reel confirmed) | PARTIAL (per-method table not yet filled)
+
+## Issues 25–27 — Milestone A2 (Direct Instagram Open + Clean Notification Text)
+- **Command:** `cd /root/work/reelreminder && ./gradlew lintDebug testDebugUnitTest assembleDebug`
+- **Date:** 2026-11-29
+- **Environment:** Linux local build host (same `/root/.android/debug.keystore` as `v3.0.0` & `v6.0`), AGP 8.7.3, `compileSdk = 36`, `targetSdk = 36`, `versionCode = 3`, `versionName = "6.0-mA2"`.
+- **Output summary:** `BUILD SUCCESSFUL in 5m 27s`. `lintDebug` 0 errors. `testDebugUnitTest` passed 100% including `NotificationIntentSpecTest` (unique `requestCode` & `reelreminder://open/<id>`), `ReelOpenerTest` (`openDirectExternal` & `openForPlay` with `TapAction.INSTAGRAM` / `TapAction.IN_APP_PREVIEW`), and `NotificationContentFormatterTest` (note/default title, collection body, never raw URL). Local debug APK: `18,337,160` bytes, SHA-256 `16737bdfccbdd839e93c8d25fd97baf5d98e8ddc79c86889ca1f28805071083c`. Logo untouched (deferred to Issue 33).
+- **Label:** REAL (code, lint, unit tests, local debug APK) | NOT RUN (physical phone tests for Issues 25–27 — STOP at `v6-mA2` gate)
