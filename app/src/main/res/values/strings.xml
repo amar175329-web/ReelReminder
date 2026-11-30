@@ -61,7 +61,7 @@
     <string name="collection_empty_body">Share a reel from Instagram and pick %1$s.</string>
     <string name="clipboard_banner_title">Save copied reel?</string>
     <string name="clipboard_save">Save</string>
-    <string name="in_app_tip">Tip: In Instagram, tap Share → “Share to…” to find ReelReminder</string>
+    <string name="in_app_tip">Tip: In Instagram, tap Share, then "Share to..." and pick ReelReminder.</string>
 
     <string name="shortcut_share_label">Save reel</string>
     <string name="shortcut_share_long_label">Save reel to ReelReminder</string>

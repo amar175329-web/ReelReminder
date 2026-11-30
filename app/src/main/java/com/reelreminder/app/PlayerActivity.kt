@@ -8,11 +8,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.ui.player.PlayerScreen
 import com.reelreminder.app.ui.theme.ReelReminderTheme
@@ -39,6 +41,11 @@ class PlayerActivity : ComponentActivity() {
 
         setContent {
             ReelReminderTheme {
+                SideEffect {
+                    val controller = WindowCompat.getInsetsController(window, window.decorView)
+                    controller.isAppearanceLightStatusBars = true
+                    controller.isAppearanceLightNavigationBars = true
+                }
                 val reelId = currentReelId.value
                 var loadedReel by remember(reelId) { mutableStateOf<Reel?>(null) }
                 val scope = rememberCoroutineScope()

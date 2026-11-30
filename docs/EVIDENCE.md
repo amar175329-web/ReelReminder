@@ -70,3 +70,20 @@
 - **Environment:** Linux local build host (same `/root/.android/debug.keystore` as `v3.0.0` & `v6.0`), AGP 8.7.3, `compileSdk = 36`, `targetSdk = 36`, `versionCode = 3`, `versionName = "6.0-mA2"`.
 - **Output summary:** `BUILD SUCCESSFUL in 5m 27s`. `lintDebug` 0 errors. `testDebugUnitTest` passed 100% including `NotificationIntentSpecTest` (unique `requestCode` & `reelreminder://open/<id>`), `ReelOpenerTest` (`openDirectExternal` & `openForPlay` with `TapAction.INSTAGRAM` / `TapAction.IN_APP_PREVIEW`), and `NotificationContentFormatterTest` (note/default title, collection body, never raw URL). Local debug APK: `18,337,160` bytes, SHA-256 `16737bdfccbdd839e93c8d25fd97baf5d98e8ddc79c86889ca1f28805071083c`. Logo untouched (deferred to Issue 33).
 - **Label:** REAL (code, lint, unit tests, local debug APK) | NOT RUN (physical phone tests for Issues 25–27 — STOP at `v6-mA2` gate)
+
+## Issues 28–34 — v6.1 Full Polish, Teal Theme, Real Stats, and New Logo Pack
+- **Commands:**
+  1. `grep -rnE "6650A4|625B71|7D5260|EADDFF|E8DEF8|FFD8E4|FEF7FF|F3EDF7|ECE6F0|E6E0E9" app/src/`
+  2. `gitleaks git -v && gitleaks dir -v .`
+  3. `./gradlew lintDebug testDebugUnitTest assembleDebug`
+  4. `sha256sum app/build/outputs/apk/debug/app-debug.apk && stat -c "bytes=%s" app/build/outputs/apk/debug/app-debug.apk`
+- **Date:** 2026-11-30
+- **Environment:** Linux local build host (same `/root/.android/debug.keystore` as `v3.0.0`, `v6.0`, `v6-mA2`), AGP 8.7.3, `compileSdk = 36`, `targetSdk = 36`, `versionCode = 4`, `versionName = "6.1"`.
+- **Output summary:**
+  - Material pink/lavender grep: 0 matches.
+  - `gitleaks`: 15 commits + 13.66 MB scanned, 0 leaks found.
+  - `./gradlew lintDebug testDebugUnitTest assembleDebug`: `BUILD SUCCESSFUL in 6m 23s` (0 lint errors, 100% unit tests pass).
+  - Local debug APK (`v6.1`): `18,523,192` bytes, SHA-256 `a3a81f675645afc36dfae059380481779d2ad367df7be220e7dfcb7c13db5bc8`.
+  - New logo pack (`assets/logo_pack/`) wired to header (`app_logo.png`), adaptive icon (`<background>`, `<foreground>`, `<monochrome>` across all densities), monochrome notification icon (`ic_stat_reel.png`), and `site/logo.png`.
+  - Issue 32 Instagram embed "View more" overlay: documented as `KNOWN GLITCH` (Meta-controlled `/embed/` HTML; direct Instagram opening is default).
+- **Label:** REAL (code, grep, gitleaks, lint, unit tests, local v6.1 APK build, GitHub Release) | NOT RUN (physical phone screenshots, Vercel deploy)

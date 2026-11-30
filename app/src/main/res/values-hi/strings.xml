@@ -101,7 +101,7 @@
     <string name="collection_empty_body">Instagram से रील शेयर करें और %1$s चुनें।</string>
     <string name="clipboard_banner_title">कॉपी की गई रील सेव करें?</string>
     <string name="clipboard_save">सेव करें</string>
-    <string name="in_app_tip">सुझाव: Instagram में Share → “Share to…” दबाकर ReelReminder चुनें</string>
+    <string name="in_app_tip">सुझाव: Instagram में Share दबाएँ, फिर "Share to..." से ReelReminder चुनें।</string>
     <string name="shortcut_share_label">रील सेव करें</string>
     <string name="shortcut_share_long_label">ReelReminder में रील सेव करें</string>
 </resources>

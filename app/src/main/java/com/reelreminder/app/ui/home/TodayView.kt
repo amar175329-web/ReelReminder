@@ -145,7 +145,7 @@ fun TodayView(
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(top = 8.dp, bottom = 160.dp)
+                .padding(top = 8.dp, bottom = 180.dp)
         ) {
             // Header Bar
             Row(
@@ -676,7 +676,7 @@ private fun ClipboardBanner(
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = url,
+                    text = "Instagram reel link ready to save",
                     color = Color(0xFF0D9488),
                     fontSize = 12.sp,
                     maxLines = 1,

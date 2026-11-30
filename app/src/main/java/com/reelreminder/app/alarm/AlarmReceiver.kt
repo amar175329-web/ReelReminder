@@ -43,8 +43,8 @@ class AlarmReceiver : BroadcastReceiver() {
 
                 when (reel.scheduleType) {
                     ScheduleType.ONCE -> {
-                        // A one-time reminder is complete as soon as it fires.
-                        app.repository.markDone(reel.id)
+                        // Issue 30: Firing a one-time reminder does NOT count as watched.
+                        app.repository.markFiredOnce(reel.id)
                     }
 
                     ScheduleType.DAILY,

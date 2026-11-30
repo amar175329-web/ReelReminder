@@ -1,17 +1,16 @@
 # STATUS
 
-## ReelReminder v6.0 Status (2026-11-28)
+## ReelReminder v6.1 Status (2026-11-30)
 - **Known-good rollback tag:** `pre-v6` at `21e3e81` (**REAL**).
-- **Branch & Build:** `v6/work` (`versionCode = 2`, `versionName = "6.0"`, `compileSdk = 36`, `targetSdk = 36`).
-- **Signing:** Local `/root/.android/debug.keystore` (exact same debug key as `v3.0.0`; preserves installed app data on update, ADR-7).
-- **Quality Checks:**
-  - `./gradlew lintDebug`: **REAL** (0 errors).
-  - `./gradlew testDebugUnitTest`: **REAL** (100% pass across all 9 test suites).
-  - `./gradlew assembleDebug`: **REAL** (`18,320,688` bytes, SHA-256 `513ce5d41219b84cb76e7addbbc3f3cbe5ea60042f34051c04ae3e2a113e10ab`).
-  - `gitleaks git -v && gitleaks dir -v .`: **REAL** (0 leaks found).
-  - Physical device tests (`docs/DEVICE_CHECKLIST.md` A1–D3): **NOT RUN** (`adb devices` = 0 devices on this Linux server).
-  - Vercel website deploy (`/site` prepared with `index.html`, `privacy.html`, `preview.html`, `logo.png`, `vercel.json`): **NOT RUN** (requires `vercel login`).
-  - GitHub Actions workflow push: **NOT RUN** (`gh` OAuth token lacks `workflow` scope; owner also requested local-only APK builds until release signing is configured).
+- **Branches pushed:** `v6/work` and `main` synced with `v6.1` (`versionCode = 4`, `versionName = "6.1"`, `compileSdk = 36`, `targetSdk = 36`).
+- **Signing:** Local `/root/.android/debug.keystore` (same key as `v3.0.0`, `v6.0`, `v6-mA2`; preserves saved reels on update, ADR-7).
+- **Verified REAL:**
+  - Material pink/lavender grep: 0 matches.
+  - `gitleaks git -v && gitleaks dir -v .`: 0 leaks found.
+  - `./gradlew lintDebug testDebugUnitTest assembleDebug`: 0 lint errors, 100% unit tests pass.
+  - Local debug APK (`v6.1`): `18,523,192` bytes, SHA-256 `a3a81f675645afc36dfae059380481779d2ad367df7be220e7dfcb7c13db5bc8`, published on GitHub Release `v6.1`.
+  - New logo pack (`assets/logo_pack/`) wired to header, adaptive icon (`<background>`, `<foreground>`, `<monochrome>`), notification icon (`ic_stat_reel`), and `/site`.
+- **NOT RUN:** Physical phone checks (`adb devices` = 0); Vercel deploy (`/site` ready, awaiting `vercel login`).
 
 ## Next Step
-- **STOP at Milestone A2 Gate (`v6-mA2`, `versionCode = 3`):** Owner tests Issues 25–27 on physical phone (notification tap opens Instagram directly, Play opens Instagram directly, "Preview here" in menu + `Settings > Tap action`, notification shows note/default title + collection body with zero raw URL). Logo untouched until after A2 passes.
+- Download & install `v6.1` APK directly over the existing app, and run `vercel login && cd /root/work/reelreminder/site && vercel --prod --yes` if you want `/site` live on Vercel.

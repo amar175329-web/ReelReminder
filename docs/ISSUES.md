@@ -30,13 +30,13 @@ Source: real-device testing by the owner (labels: REAL = observed by owner). Do 
 | 25 | A2 | Notification tap opens Instagram directly (trampoline activity) | PARTIAL |
 | 26 | A2 | Play buttons open Instagram directly + Preview here + Tap action setting | PARTIAL |
 | 27 | A2 | Notification text: note/default title + collection body, never raw URL | PARTIAL |
-| 28 | B | Remove ALL pink/lavender; explicit teal/white Material colorScheme + glass sheets | TODO |
-| 29 | B | System bars: dark icons in every light window, safe sheet/nav insets | TODO |
-| 30 | B | Real stats: new install = 0, fired != watched, fix 1 day / Morning 1 bug | TODO |
-| 31 | B | Fix broken arrow in Tip text (plain words) | TODO |
-| 32 | B | In-app player: fix Instagram embed layout glitch or mark KNOWN GLITCH | TODO |
-| 33 | B | New logo from assets/logo_new.png (header, adaptive icon, monochrome, site) | TODO |
-| 34 | B | Microcopy sweep: sentence case, no raw URLs in UI, no broken symbols | TODO |
+| 28 | B | Remove ALL pink/lavender; explicit teal/white Material colorScheme + glass sheets | PARTIAL |
+| 29 | B | System bars: dark icons in every light window, safe sheet/nav insets | PARTIAL |
+| 30 | B | Real stats: new install = 0, fired != watched, fix 1 day / Morning 1 bug | PARTIAL |
+| 31 | B | Fix broken arrow in Tip text (plain words) | DONE |
+| 32 | B | In-app player: fix Instagram embed layout glitch or mark KNOWN GLITCH | PARTIAL |
+| 33 | B | New logo from assets/logo_new.png (header, adaptive icon, monochrome, site) | PARTIAL |
+| 34 | B | Microcopy sweep: sentence case, no raw URLs in UI, no broken symbols | DONE |
 
 ## Milestone A: exact reel (CRITICAL, do first)
 ### 1. Play opens a different reel (REAL, owner: "a new reel I never saved opens, Instagram just opens")

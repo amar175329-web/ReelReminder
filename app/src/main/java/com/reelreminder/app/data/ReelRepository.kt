@@ -34,6 +34,11 @@ class ReelRepository(
         watchLogDao.insert(WatchLog(reelId = id))
     }
 
+    /** Issue 30: A fired one-time reminder is NOT watched; never log to WatchLog. */
+    suspend fun markFiredOnce(id: Long) {
+        reelDao.setDone(id, done = true, nextTriggerAt = 0L)
+    }
+
     suspend fun toggleDone(id: Long) {
         val reel = reelDao.getById(id) ?: return
         val newDone = !reel.done
