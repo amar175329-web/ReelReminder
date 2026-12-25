@@ -6,17 +6,24 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -92,6 +99,7 @@ fun ReelReminderApp(
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val sharedUrl by viewModel.pendingShareUrl.collectAsStateWithLifecycle()
     val clipboardUrl by viewModel.clipboardUrl.collectAsStateWithLifecycle()
+    val uiMessage by viewModel.uiMessage.collectAsStateWithLifecycle()
     val scheduleState by scheduleViewModel.state.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -160,6 +168,12 @@ fun ReelReminderApp(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(uiMessage) {
+        val msg = uiMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.consumeUiMessage()
     }
 
     LaunchedEffect(sharedUrl) {
@@ -387,8 +401,26 @@ fun ReelReminderApp(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) { data ->
+            val sbBg = if (isDark) DarkB2 else Color.White
+            val sbInk = if (isDark) com.reelreminder.app.ui.theme.DarkInk else com.reelreminder.app.ui.theme.LightInk
+            val sbAction = if (isDark) com.reelreminder.app.ui.theme.TealPrimary else com.reelreminder.app.ui.theme.TealDark
+            val sbBorder = if (isDark) Color(0x33FFFFFF) else Color(0xFFCFE3E1)
+            Snackbar(
+                snackbarData = data,
+                containerColor = sbBg,
+                contentColor = sbInk,
+                actionColor = sbAction,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .shadow(12.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x22082A29), spotColor = Color(0x22082A29))
+                    .border(1.dp, sbBorder, RoundedCornerShape(18.dp))
+            )
+        }
 
         if (activePlayerReelId != null) {
             val playerId = activePlayerReelId!!
@@ -511,8 +543,13 @@ fun ReelReminderApp(
     }
 
     if (confirmDeleteAll) {
+        val dialogBg = if (isDark) DarkB2 else Color.White
+        val dialogInk = if (isDark) com.reelreminder.app.ui.theme.DarkInk else com.reelreminder.app.ui.theme.LightInk
         AlertDialog(
             onDismissRequest = { confirmDeleteAll = false },
+            containerColor = dialogBg,
+            titleContentColor = dialogInk,
+            textContentColor = dialogInk,
             title = { Text("Delete all my data?") },
             text = { Text("This removes all saved reels, covers, watch history, and scheduled alarms from this device.") },
             confirmButton = {

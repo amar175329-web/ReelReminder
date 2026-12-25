@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         if (canonicalUrl != null) {
             viewModel.onSharedUrl(canonicalUrl)
         } else {
-            Toast.makeText(this, "Only valid HTTPS links work", Toast.LENGTH_LONG).show()
+            viewModel.showUiMessage("Only valid HTTPS links work")
         }
 
         // Do not process the same share twice if the activity is reused.

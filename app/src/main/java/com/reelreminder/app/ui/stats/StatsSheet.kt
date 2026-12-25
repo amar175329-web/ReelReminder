@@ -24,8 +24,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reelreminder.app.data.Category
 import com.reelreminder.app.data.Reel
+import com.reelreminder.app.ui.theme.DarkB2
+import com.reelreminder.app.ui.theme.DarkInk
 import com.reelreminder.app.ui.theme.LightChip
-import com.reelreminder.app.ui.theme.TealPrimary
+import com.reelreminder.app.ui.theme.LightInk
+import com.reelreminder.app.ui.theme.LocalAppDarkTheme
+import com.reelreminder.app.ui.theme.TealDark
 import com.reelreminder.app.util.StreakStats
 
 @Composable
@@ -37,8 +41,12 @@ fun StatsDialog(
     reels: List<Reel>,
     onDismiss: () -> Unit
 ) {
+    val isDark = LocalAppDarkTheme.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = if (isDark) DarkB2 else androidx.compose.ui.graphics.Color.White,
+        titleContentColor = if (isDark) DarkInk else LightInk,
+        textContentColor = if (isDark) DarkInk else LightInk,
         title = {
             Text(
                 text = "Your Stats",
@@ -60,7 +68,7 @@ fun StatsDialog(
                             text = "${streakStats.currentStreakDays} ${if (streakStats.currentStreakDays == 1) "day" else "days"}",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 26.sp,
-                            color = TealPrimary
+                            color = TealDark
                         )
                         Text(
                             text = "Current streak",
@@ -97,7 +105,7 @@ fun StatsDialog(
                                 modifier = Modifier
                                     .size(26.dp)
                                     .clip(CircleShape)
-                                    .background(if (active) TealPrimary else LightChip)
+                                    .background(if (active) TealDark else LightChip)
                             )
                         }
                     }

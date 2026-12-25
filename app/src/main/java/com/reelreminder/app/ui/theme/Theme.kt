@@ -51,8 +51,13 @@ private val LightColors = lightColorScheme(
     outline = LightOutlineTeal,
     outlineVariant = LightB2,
     scrim = ScrimTeal40,
-    error = RedDot,
-    onError = Color.White
+    error = Color(0xFFC62828),
+    onError = Color.White,
+    errorContainer = Color(0xFFFEF3C7),
+    onErrorContainer = Color(0xFF78350F),
+    inverseSurface = Color.White,
+    inverseOnSurface = LightInk,
+    inversePrimary = TealDark
 )
 
 private val DarkColors = darkColorScheme(
@@ -83,8 +88,13 @@ private val DarkColors = darkColorScheme(
     outline = DarkEdge,
     outlineVariant = Color(0xFF134E4A),
     scrim = ScrimTeal40,
-    error = RedDot,
-    onError = Color.White
+    error = Color(0xFFF87171),
+    onError = Color(0xFF04201F),
+    errorContainer = Color(0xFF3F2E10),
+    onErrorContainer = Color(0xFFFDE68A),
+    inverseSurface = DarkB2,
+    inverseOnSurface = DarkInk,
+    inversePrimary = TealPrimary
 )
 
 private val TealSelectionColors = TextSelectionColors(

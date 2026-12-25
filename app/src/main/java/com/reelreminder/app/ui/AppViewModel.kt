@@ -63,6 +63,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _clipboardUrl = MutableStateFlow<String?>(null)
     val clipboardUrl: StateFlow<String?> = _clipboardUrl.asStateFlow()
 
+    private val _uiMessage = MutableStateFlow<String?>(null)
+    val uiMessage: StateFlow<String?> = _uiMessage.asStateFlow()
+
     private var lastDismissedClipboardUrl: String? = null
 
     fun selectTab(tab: AppTab) {
@@ -82,6 +85,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun consumeSharedUrl() {
         _pendingShareUrl.value = null
+    }
+
+    fun showUiMessage(message: String) {
+        _uiMessage.value = message
+    }
+
+    fun consumeUiMessage() {
+        _uiMessage.value = null
     }
 
     fun checkClipboard(context: Context) {

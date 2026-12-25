@@ -20,9 +20,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.reelreminder.app.ui.theme.DarkB2
+import com.reelreminder.app.ui.theme.DarkInk
+import com.reelreminder.app.ui.theme.LightInk
+import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.ThemeMode
 import com.reelreminder.app.util.OpenMethod
 import com.reelreminder.app.util.ShareDiagnosticSnapshot
@@ -44,8 +49,12 @@ fun SettingsDialog(
     onDeleteAllData: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val isDark = LocalAppDarkTheme.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = if (isDark) DarkB2 else Color.White,
+        titleContentColor = if (isDark) DarkInk else LightInk,
+        textContentColor = if (isDark) DarkInk else LightInk,
         title = {
             Text(
                 text = "Settings • Debug",
