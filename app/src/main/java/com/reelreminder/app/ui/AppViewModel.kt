@@ -15,6 +15,7 @@ import com.reelreminder.app.util.BackupCodec
 import com.reelreminder.app.util.CoverStorage
 import com.reelreminder.app.util.DuplicateDetector
 import com.reelreminder.app.util.LinkParser
+import com.reelreminder.app.util.NetscapeBookmarkExporter
 import com.reelreminder.app.util.NextTriggerCalculator
 import com.reelreminder.app.util.ReelLifecycleLogic
 import com.reelreminder.app.util.ShareDiagnosticsStore
@@ -286,6 +287,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun exportBackupJson(): String {
         return BackupCodec.encode(
+            categories = repository.getAllCategories(),
+            reels = repository.getAllReels()
+        )
+    }
+
+    suspend fun exportBookmarksHtml(): String {
+        return NetscapeBookmarkExporter.export(
             categories = repository.getAllCategories(),
             reels = repository.getAllReels()
         )

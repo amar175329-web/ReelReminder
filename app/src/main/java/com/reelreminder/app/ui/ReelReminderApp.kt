@@ -135,6 +135,20 @@ fun ReelReminderApp(
         }
     }
 
+    val exportHtmlLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/html")
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                val ok = runCatching {
+                    val html = viewModel.exportBookmarksHtml()
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(html.toByteArray()) }
+                }.isSuccess
+                snackbarHostState.showSnackbar(if (ok) "HTML bookmarks exported" else "HTML export failed")
+            }
+        }
+    }
+
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -534,6 +548,10 @@ fun ReelReminderApp(
             onExportBackup = {
                 showSettings = false
                 exportLauncher.launch("reelreminder-backup.json")
+            },
+            onExportHtmlBookmarks = {
+                showSettings = false
+                exportHtmlLauncher.launch("reelreminder-bookmarks.html")
             },
             onImportBackup = {
                 showSettings = false

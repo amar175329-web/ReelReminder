@@ -27,8 +27,40 @@
 
 - **Phase A Gate (2026-12-25):** `lintDebug` = 0 errors (41 warnings); `testDebugUnitTest` = PASS; `assembleDebug` = PASS (`18,769,814` bytes, `v6.2-phaseA`, `versionCode = 5`, SHA-256 `9915cf427774fa0306dbe9a0a6092b3d03d139f87c9d61082489ecbd75b896f7`); `gitleaks dir -v .` = 0 leaks.
 
-## Phase B — Bug Loop (max 10 rounds)
-- Starting next.
+## Phase B — Bug Loop (max 10 rounds) — COMPLETE (Stopped early: 2 clean rounds)
+- **Round 1 (`06814df`, 7 fixes, 71/71 tests, 0 lint errors):**
+  1. `ScheduleViewModel.kt` — preserve `firedCount` and `meta*` fields on edit unless canonical URL changes (`ReelLifecycleLogicTest`).
+  2. `ReelRepository.kt` + `NotificationActionReceiver.kt` + `AppViewModel.kt` — repeating reel `Done` logs `WatchLog` & advances next occurrence instead of dying; unchecking restores future alarm & clears today's `WatchLog` (`ReelLifecycleLogicTest`).
+  3. `TodayGrouping.kt` — filter Today's plan & `"Watched today"` by real `WatchLog` dates instead of showing old done / unwatched fired-once reels forever (`TodayGroupingTest`).
+  4. `NextTriggerCalculator.kt` — fast-forward ancient anchor dates cleanly & stop `nextAfter` from re-firing expired `ONCE` reminders 5s later (`NextTriggerCalculatorTest`).
+  5. `NotificationActionReceiver.kt` — `ACTION_SNOOZE` now ignores `done` or `!remindEnabled` reels.
+  6. `AppViewModel.kt` + `ShareDiagnostics.kt` — `deleteCategory` cancels alarms/notifications & deletes cover files; `deleteAllData` clears `ShareDiagnosticsStore`; dismissed Undo cleans up orphaned cover file.
+  7. `CoverStorage.kt` — bounded 15 MB stream copy with partial-file cleanup (`CoverStorageBoundsTest`).
+- **Round 2 (`c983250`, 10 fixes, 73/73 tests, 0 lint errors, 38 warnings):**
+  1. `LinkParser.kt` — reject `rawUserInfo`, shorthand/hex/octal IPv4, CGNAT `100.64/10`, multicast (`LinkParserTest`).
+  2. `BackupCodec.kt` — validate imported URLs/category names/hex colors + preserve `firedCount` & `createdAt` (`BackupValidationTest`).
+  3. `PlayerActivity.kt` + `PlayerScreen.kt` — respect Dark mode & system bar icon colors; `mutableLongStateOf`.
+  4. `TodayView.kt` — 48dp touch targets on streak chip, Coming-up Play, Timeline Check & Play.
+  5. `TodayView.kt` — platform-aware `ClipboardBanner` & fallback titles; removed dead `CanvasBlobs`.
+  6. `AddReelSheet.kt` — show `metaThumbnailUrl` on edit preview, disable blank Add category button, teal drag handle, crisp border & TimePicker button colors.
+  7. `Poster.kt` — explicit white `DropdownMenu` container matching `VaultView`.
+  8. `StatsSheet.kt` — dark-mode inactive 7-day dots (`DarkChip`) & accent `Close` button.
+  9. `values/strings.xml` + `values-hi/strings.xml` — fix Hindi invalid-link copy (`HTTPS` only) & ellipsis typography.
+  10. `ReminderHealthDialog.kt` — remove obsolete `SDK_INT >= O` check.
+- **Round 3 (`3e80785`, 4–5 fixes, 73/73 tests, 0 lint errors):**
+  1. `PlayerScreen.kt` — add `onRelease` calling `stopLoading()` + `destroy()` to fix WebView leak/background audio.
+  2. `ReelReminderApp.kt` — replace `activePlayerReelId!!` with safe `let`.
+  3. `AppViewModel.kt` — `togglePause` clears stale past `ONCE` trigger on resume and surfaces honest snackbar message.
+  4. `VaultView.kt` + `ReminderHealthDialog.kt` + `AddReelSheet.kt` — dark-mode accent ink `#14B8A6` (`TealPrimary`) instead of low-contrast `#0A7F86` on dark dialogs/chips (`ContrastAuditTest`).
+- **Round 4 (clean):** Audited `themes.xml`, `values-night/themes.xml`, `shortcuts.xml`, `BootReceiver.kt`, `AlarmReceiver.kt`, `NotificationHelper.kt`, `OpenReelTrampolineActivity.kt`, `MediaIdCodec.kt`, `UrlExtractor.kt` — 0 important bugs (minor notes: unused legacy `HomeScreen.kt`/`ScheduleScreen.kt`, system-dark launch-frame flash).
+- **Round 5 (clean):** Audited `AppDatabase.kt`, DAOs, `Converters.kt`, `AndroidManifest.xml` — 0 important bugs.
+- **10x `--rerun-tasks` stability run (2026-12-25 — REAL):** `10/10` runs passed (`73/73` tests each = `730` executions, `0` failures, `0` errors, `0` skipped, **0 flaky tests**).
 
-## Phase C — Research Loop (max 5 rounds)
-- Rounds 1–4 saved in `docs/RESEARCH.md`; Round 5 web search complete (pending log & top 3 implementation).
+## Phase C — Research Loop (5 rounds) — COMPLETE
+- All 5 rounds + deduplicated ranking logged in `docs/RESEARCH.md` (strictly local-only, no accounts/backend/paid services/new permissions/analytics/scraping).
+- Top 3 small local-only features implemented & tested:
+  1. **C1 (`a6aab82`):** Vault & collection local keyword search + status (`All / Reminders / Saved only / Done`) and platform filter chips (`VaultFilterTest`).
+  2. **C2 (`264bcb1`):** Duplicate canonical URL warning in Add/Edit sheet + duplicate-safe JSON backup import with category remapping (`DuplicateDetectorTest`).
+  3. **C3 (`v6.2`, `versionCode = 6`):** Portable Netscape HTML bookmark export in Settings > Data & Privacy with strict HTML escaping & HTTPS filtering (`NetscapeBookmarkExporterTest`).
+- **Final Gate (`v6.2-rc1`, 2026-12-25 — REAL):** `lintDebug` = 0 errors; `testDebugUnitTest` = PASS (see exact count below); `assembleDebug` = PASS (`18,654,276` bytes, SHA-256 `f1435562472530bbafd3b4aab5a2b9c7d0c6d7a5cf63aa020ef2e8cbcdacc398`); `gitleaks dir` & `gitleaks git` = 0 leaks.
+- **Physical device checks:** `NOT RUN` (no phone connected).

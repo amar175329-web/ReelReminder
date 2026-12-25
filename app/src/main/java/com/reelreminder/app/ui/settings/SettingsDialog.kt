@@ -55,6 +55,7 @@ fun SettingsDialog(
     onCreateReelWithoutLink: () -> Unit,
     onOpenReminderHealth: () -> Unit,
     onExportBackup: () -> Unit,
+    onExportHtmlBookmarks: () -> Unit,
     onImportBackup: () -> Unit,
     onDeleteAllData: () -> Unit,
     onDismiss: () -> Unit
@@ -164,6 +165,16 @@ fun SettingsDialog(
                     ) {
                         Text("Import JSON", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
+                }
+                OutlinedButton(
+                    onClick = onExportHtmlBookmarks,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Export HTML bookmarks (Chrome/Firefox)",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
                 OutlinedButton(
                     onClick = onDeleteAllData,
