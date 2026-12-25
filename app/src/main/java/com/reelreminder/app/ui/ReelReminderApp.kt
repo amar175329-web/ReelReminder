@@ -95,6 +95,7 @@ fun ReelReminderApp(
     val reels by viewModel.reels.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val streakStats by viewModel.streakStats.collectAsStateWithLifecycle()
+    val watchedTodayReelIds by viewModel.watchedTodayReelIds.collectAsStateWithLifecycle()
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val sharedUrl by viewModel.pendingShareUrl.collectAsStateWithLifecycle()
@@ -181,6 +182,7 @@ fun ReelReminderApp(
         val url = sharedUrl ?: return@LaunchedEffect
         editingId = null
         prefillUrl = url
+        sheetCategoryId = selectedCategory?.id ?: 1L
         session++
         showSheet = true
         viewModel.consumeSharedUrl()
@@ -266,6 +268,8 @@ fun ReelReminderApp(
             )
             if (res == SnackbarResult.ActionPerformed) {
                 viewModel.restoreReel(reel)
+            } else {
+                viewModel.cleanupCoverFile(reel.coverUri)
             }
         }
     }
@@ -325,12 +329,14 @@ fun ReelReminderApp(
                     reels = reels,
                     categories = categories,
                     streakStats = streakStats,
+                    watchedTodayReelIds = watchedTodayReelIds,
                     clipboardUrl = clipboardUrl,
                     onDismissClipboard = viewModel::dismissClipboardUrl,
                     onSaveClipboard = { url ->
                         viewModel.dismissClipboardUrl()
                         editingId = null
                         prefillUrl = url
+                        sheetCategoryId = selectedCategory?.id ?: 1L
                         session++
                         showSheet = true
                     },
@@ -472,10 +478,12 @@ fun ReelReminderApp(
     }
 
     if (showStats) {
-        val todaysPlan = remember(reels) { TodayGrouping.group(reels).todaysPlan }
+        val todaysPlan = remember(reels, watchedTodayReelIds) {
+            TodayGrouping.group(reels, watchedTodayReelIds = watchedTodayReelIds).todaysPlan
+        }
         StatsDialog(
             streakStats = streakStats,
-            watchedToday = todaysPlan.count { it.done },
+            watchedToday = todaysPlan.count { it.id in watchedTodayReelIds },
             totalToday = todaysPlan.size,
             categories = categories,
             reels = reels,

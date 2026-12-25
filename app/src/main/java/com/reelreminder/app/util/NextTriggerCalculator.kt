@@ -11,10 +11,11 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 object NextTriggerCalculator {
-    private const val ONE_YEAR_SECONDS = 365L * 24 * 60 * 60
+    private const val MAX_STEP_GUARD = 128
 
     /**
      * Returns the next epoch millis for the supplied schedule, strictly after [now]
@@ -49,8 +50,13 @@ object NextTriggerCalculator {
 
             ScheduleType.DAILY -> {
                 var c = anchorDate.atTime(time).atZone(zone)
-                while (!c.toInstant().isAfter(now)) {
-                    c = c.plusDays(1)
+                if (!c.toInstant().isAfter(now)) {
+                    val daysDiff = ChronoUnit.DAYS.between(anchorDate, nowZoned.toLocalDate()).coerceAtLeast(0L)
+                    c = anchorDate.plusDays(daysDiff).atTime(time).atZone(zone)
+                    var guard = 0
+                    while (!c.toInstant().isAfter(now) && guard++ < MAX_STEP_GUARD) {
+                        c = c.plusDays(1)
+                    }
                 }
                 c
             }
@@ -76,9 +82,11 @@ object NextTriggerCalculator {
             }
 
             ScheduleType.MONTHLY -> {
-                var step = 0L
-                var c = anchorDate.atTime(time).atZone(zone)
-                while (!c.toInstant().isAfter(now)) {
+                val estMonths = ChronoUnit.MONTHS.between(anchorDate, nowZoned.toLocalDate()).coerceAtLeast(0L)
+                var step = estMonths
+                var c = anchorDate.plusMonths(step).atTime(time).atZone(zone)
+                var guard = 0
+                while (!c.toInstant().isAfter(now) && guard++ < MAX_STEP_GUARD) {
                     step++
                     c = anchorDate.plusMonths(step).atTime(time).atZone(zone)
                 }
@@ -86,9 +94,11 @@ object NextTriggerCalculator {
             }
 
             ScheduleType.YEARLY -> {
-                var step = 0L
-                var c = anchorDate.atTime(time).atZone(zone)
-                while (!c.toInstant().isAfter(now)) {
+                val estYears = ChronoUnit.YEARS.between(anchorDate, nowZoned.toLocalDate()).coerceAtLeast(0L)
+                var step = estYears
+                var c = anchorDate.plusYears(step).atTime(time).atZone(zone)
+                var guard = 0
+                while (!c.toInstant().isAfter(now) && guard++ < MAX_STEP_GUARD) {
                     step++
                     c = anchorDate.plusYears(step).atTime(time).atZone(zone)
                 }
@@ -96,17 +106,18 @@ object NextTriggerCalculator {
             }
 
             ScheduleType.CUSTOM -> {
-                var step = 0L
-                var c = anchorDate.atTime(time).atZone(zone)
-                while (!c.toInstant().isAfter(now)) {
+                val estUnits = when (repeatUnit) {
+                    RepeatUnit.DAYS -> ChronoUnit.DAYS.between(anchorDate, nowZoned.toLocalDate())
+                    RepeatUnit.WEEKS -> ChronoUnit.WEEKS.between(anchorDate, nowZoned.toLocalDate())
+                    RepeatUnit.MONTHS -> ChronoUnit.MONTHS.between(anchorDate, nowZoned.toLocalDate())
+                    RepeatUnit.YEARS -> ChronoUnit.YEARS.between(anchorDate, nowZoned.toLocalDate())
+                }.coerceAtLeast(0L)
+                var step = estUnits / safeInterval.toLong()
+                var c = advanceCustom(anchorDate, step * safeInterval, repeatUnit).atTime(time).atZone(zone)
+                var guard = 0
+                while (!c.toInstant().isAfter(now) && guard++ < MAX_STEP_GUARD) {
                     step++
-                    val nextDate = when (repeatUnit) {
-                        RepeatUnit.DAYS -> anchorDate.plusDays(step * safeInterval)
-                        RepeatUnit.WEEKS -> anchorDate.plusWeeks(step * safeInterval)
-                        RepeatUnit.MONTHS -> anchorDate.plusMonths(step * safeInterval)
-                        RepeatUnit.YEARS -> anchorDate.plusYears(step * safeInterval)
-                    }
-                    c = nextDate.atTime(time).atZone(zone)
+                    c = advanceCustom(anchorDate, step * safeInterval, repeatUnit).atTime(time).atZone(zone)
                 }
                 c
             }
@@ -139,7 +150,7 @@ object NextTriggerCalculator {
                 if (reel.nextTriggerAt > from.toEpochMilli()) {
                     reel.nextTriggerAt
                 } else {
-                    from.plusSeconds(5).toEpochMilli()
+                    0L
                 }
             }
 
@@ -159,6 +170,14 @@ object NextTriggerCalculator {
             ) ?: 0L
         }
     }
+
+    private fun advanceCustom(anchorDate: LocalDate, amount: Long, unit: RepeatUnit): LocalDate =
+        when (unit) {
+            RepeatUnit.DAYS -> anchorDate.plusDays(amount)
+            RepeatUnit.WEEKS -> anchorDate.plusWeeks(amount)
+            RepeatUnit.MONTHS -> anchorDate.plusMonths(amount)
+            RepeatUnit.YEARS -> anchorDate.plusYears(amount)
+        }
 
     /**
      * Builds the human-readable live summary string for Issue 10, e.g.:

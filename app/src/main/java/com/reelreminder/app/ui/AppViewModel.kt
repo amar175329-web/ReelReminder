@@ -15,9 +15,14 @@ import com.reelreminder.app.util.BackupCodec
 import com.reelreminder.app.util.CoverStorage
 import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.NextTriggerCalculator
+import com.reelreminder.app.util.ReelLifecycleLogic
+import com.reelreminder.app.util.ShareDiagnosticsStore
 import com.reelreminder.app.util.StreakCalculator
 import com.reelreminder.app.util.StreakStats
+import com.reelreminder.app.util.TodayGrouping
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +54,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = StreakStats(0, List(7) { false })
+        )
+
+    val watchedTodayReelIds: StateFlow<Set<Long>> = repository.watchLogs
+        .map { logs -> TodayGrouping.watchedTodayIds(logs.map { it.reelId to it.watchedAt }) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptySet()
         )
 
     private val _currentTab = MutableStateFlow(AppTab.TODAY)
@@ -117,10 +130,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleDone(reel: Reel) {
         viewModelScope.launch {
-            repository.toggleDone(reel.id)
-            if (!reel.done) {
-                scheduler.cancel(reel.id)
-                NotificationHelper.cancel(app, reel.id)
+            val latest = repository.get(reel.id) ?: return@launch
+            val wasWatchedToday = latest.id in watchedTodayReelIds.value
+            val transition = ReelLifecycleLogic.onToggleDone(latest, watchedToday = wasWatchedToday)
+            val todayStart = LocalDate.now(ZoneId.systemDefault())
+                .atStartOfDay(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+            repository.applyDoneTransition(
+                id = latest.id,
+                done = transition.newDone,
+                nextTriggerAt = transition.newNextTriggerAt,
+                logWatch = transition.logWatch,
+                clearTodayWatchSince = if (!transition.logWatch && !transition.newDone) todayStart else null
+            )
+            if (transition.shouldCancelAlarm) {
+                scheduler.cancel(latest.id)
+                NotificationHelper.cancel(app, latest.id)
+            }
+            if (transition.shouldScheduleAlarm && transition.newNextTriggerAt > 0L) {
+                scheduler.schedule(
+                    reel = latest.copy(
+                        done = transition.newDone,
+                        nextTriggerAt = transition.newNextTriggerAt
+                    ),
+                    triggerAt = transition.newNextTriggerAt
+                )
             }
         }
     }
@@ -152,6 +187,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             NotificationHelper.cancel(app, reel.id)
             repository.delete(reel)
         }
+    }
+
+    fun cleanupCoverFile(path: String?) {
+        CoverStorage.deleteFile(path)
     }
 
     /** Issue 13: Restore deleted reel on Undo and reschedule its alarm. */
@@ -207,14 +246,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteCategory(category: Category, moveToCategoryId: Long? = null) {
         viewModelScope.launch {
+            val reelsInCategory = if (moveToCategoryId == null) {
+                repository.getReelsByCategory(category.id)
+            } else {
+                emptyList()
+            }
             val deleted = repository.deleteCategory(category, moveToCategoryId)
-            if (deleted && _selectedCategory.value?.id == category.id) {
-                _selectedCategory.value = null
+            if (deleted) {
+                reelsInCategory.forEach { reel ->
+                    scheduler.cancel(reel.id)
+                    NotificationHelper.cancel(app, reel.id)
+                    CoverStorage.deleteFile(reel.coverUri)
+                }
+                if (_selectedCategory.value?.id == category.id) {
+                    _selectedCategory.value = null
+                }
             }
         }
     }
 
-    /** Issue 17: Wipe all local data (Room, covers, alarms). */
+    /** Issue 17: Wipe all local data (Room, covers, alarms, share diagnostics). */
     fun deleteAllData(context: Context, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
             repository.getAllReels().forEach { reel ->
@@ -222,6 +273,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 NotificationHelper.cancel(app, reel.id)
             }
             CoverStorage.deleteAll(context)
+            ShareDiagnosticsStore.clear(context)
             repository.deleteAllData()
             _selectedCategory.value = null
             onComplete()

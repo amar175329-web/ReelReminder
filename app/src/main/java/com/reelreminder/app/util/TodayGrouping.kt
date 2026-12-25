@@ -20,7 +20,8 @@ object TodayGrouping {
     fun group(
         reels: List<Reel>,
         today: LocalDate = LocalDate.now(),
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        watchedTodayReelIds: Set<Long>? = null
     ): TodaySections {
         val pendingSorted = reels
             .filter { !it.done && !it.paused && it.remindEnabled && it.nextTriggerAt > 0L }
@@ -32,9 +33,11 @@ object TodayGrouping {
             .filter { reel ->
                 if (!reel.remindEnabled) {
                     false
-                } else if (reel.done) {
+                } else if (watchedTodayReelIds != null && reel.id in watchedTodayReelIds) {
                     true
-                } else if (reel.paused || reel.nextTriggerAt <= 0L) {
+                } else if (watchedTodayReelIds == null && reel.done) {
+                    true
+                } else if (reel.done || reel.paused || reel.nextTriggerAt <= 0L) {
                     false
                 } else {
                     val triggerDate = Instant.ofEpochMilli(reel.nextTriggerAt).atZone(zone).toLocalDate()
@@ -56,6 +59,17 @@ object TodayGrouping {
             comingUp = comingUp
         )
     }
+
+    fun watchedTodayIds(
+        watchLogs: List<Pair<Long, Long>>,
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault()
+    ): Set<Long> = watchLogs
+        .filter { (_, watchedAt) ->
+            Instant.ofEpochMilli(watchedAt).atZone(zone).toLocalDate() == today
+        }
+        .map { (reelId, _) -> reelId }
+        .toSet()
 
     fun formatComingUpLabel(
         triggerMillis: Long,

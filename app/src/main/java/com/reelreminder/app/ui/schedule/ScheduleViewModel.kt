@@ -15,6 +15,7 @@ import com.reelreminder.app.data.daySet
 import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.NextTriggerCalculator
 import com.reelreminder.app.util.OEmbedClient
+import com.reelreminder.app.util.ReelLifecycleLogic
 import com.reelreminder.app.util.TimeUtils
 import java.time.Instant
 import java.time.LocalDate
@@ -55,6 +56,13 @@ data class ScheduleUiState(
     val endAfterCount: Int = 5,
     val paused: Boolean = false,
     val createdAt: Long? = null,
+    val originalUrl: String? = null,
+    val firedCount: Int = 0,
+    val metaTitle: String? = null,
+    val metaAuthor: String? = null,
+    val metaDescription: String? = null,
+    val metaThumbnailUrl: String? = null,
+    val metaSource: String? = null,
     val urlError: UrlError? = null,
     val onceInPast: Boolean = false,
     val noDaysSelected: Boolean = false,
@@ -119,7 +127,14 @@ class ScheduleViewModel(
                     endDateUtcMillis = endDateMillis,
                     endAfterCount = (reel.endAfterCount ?: 5).coerceAtLeast(1),
                     paused = reel.paused,
-                    createdAt = reel.createdAt
+                    createdAt = reel.createdAt,
+                    originalUrl = reel.url,
+                    firedCount = reel.firedCount,
+                    metaTitle = reel.metaTitle,
+                    metaAuthor = reel.metaAuthor,
+                    metaDescription = reel.metaDescription,
+                    metaThumbnailUrl = reel.metaThumbnailUrl,
+                    metaSource = reel.metaSource
                 )
             } else {
                 val default = defaultDateTime()
@@ -347,6 +362,10 @@ class ScheduleViewModel(
         saveJob = viewModelScope.launch {
             try {
                 val canonicalUrl = parsedLink?.canonicalUrl ?: trimmedUrl
+                val keepMeta = ReelLifecycleLogic.shouldPreserveMetadataOnEdit(
+                    originalCanonicalUrl = current.originalUrl,
+                    newCanonicalUrl = canonicalUrl
+                )
                 val reel = Reel(
                     id = current.reelId ?: 0L,
                     url = canonicalUrl,
@@ -368,8 +387,14 @@ class ScheduleViewModel(
                     endType = current.endType,
                     endDateIso = if (current.remindEnabled) endDate?.toString() else null,
                     endAfterCount = if (current.remindEnabled && current.endType == EndType.AFTER_COUNT) current.endAfterCount else null,
+                    firedCount = current.firedCount,
                     coverUri = current.coverUri,
-                    remindEnabled = current.remindEnabled
+                    remindEnabled = current.remindEnabled,
+                    metaTitle = if (keepMeta) current.metaTitle else null,
+                    metaAuthor = if (keepMeta) current.metaAuthor else null,
+                    metaDescription = if (keepMeta) current.metaDescription else null,
+                    metaThumbnailUrl = if (keepMeta) current.metaThumbnailUrl else null,
+                    metaSource = if (keepMeta) current.metaSource else null
                 )
 
                 val savedId = if (current.reelId == null) {

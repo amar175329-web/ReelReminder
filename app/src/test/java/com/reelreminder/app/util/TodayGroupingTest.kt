@@ -35,4 +35,31 @@ class TodayGroupingTest {
         val labelLater = TodayGrouping.formatComingUpLabel(laterMs, today, utc, Locale.ENGLISH)
         assertTrue(labelLater.contains("1 Dec"))
     }
+
+    @Test
+    fun excludesOldDoneAndFiredUnwatchedWhenWatchedTodayIdsProvided() {
+        val today = LocalDate.of(2026, 12, 25)
+        val todayMs = today.atTime(18, 0).atZone(utc).toInstant().toEpochMilli()
+        val yesterdayMs = today.minusDays(1).atTime(20, 0).atZone(utc).toInstant().toEpochMilli()
+
+        val activeToday = Reel(id = 1, url = "https://youtu.be/dQw4w9WgXcQ", time = "18:00", nextTriggerAt = todayMs)
+        val oldFiredNotWatched = Reel(id = 2, url = "https://youtu.be/abc123def45", time = "09:00", done = true, nextTriggerAt = 0L)
+        val watchedToday = Reel(id = 3, url = "https://youtu.be/xyz987uvw65", time = "11:00", done = true, nextTriggerAt = 0L)
+        val repeatingWatchedToday = Reel(id = 4, url = "https://youtu.be/rep12345678", time = "08:00", done = false, nextTriggerAt = today.plusDays(1).atTime(8, 0).atZone(utc).toInstant().toEpochMilli())
+
+        val watchedIds = TodayGrouping.watchedTodayIds(
+            watchLogs = listOf(3L to todayMs, 4L to todayMs, 2L to yesterdayMs),
+            today = today,
+            zone = utc
+        )
+        assertEquals(setOf(3L, 4L), watchedIds)
+
+        val grouped = TodayGrouping.group(
+            reels = listOf(activeToday, oldFiredNotWatched, watchedToday, repeatingWatchedToday),
+            today = today,
+            zone = utc,
+            watchedTodayReelIds = watchedIds
+        )
+        assertEquals(listOf(4L, 3L, 1L), grouped.todaysPlan.map { it.id })
+    }
 }

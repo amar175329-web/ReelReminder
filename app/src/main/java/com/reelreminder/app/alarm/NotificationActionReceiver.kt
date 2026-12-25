@@ -8,6 +8,7 @@ import android.widget.Toast
 import com.reelreminder.app.R
 import com.reelreminder.app.ReelReminderApplication
 import com.reelreminder.app.notifications.NotificationHelper
+import com.reelreminder.app.util.ReelLifecycleLogic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +33,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 when (action) {
                     ACTION_SNOOZE -> {
                         val reel = app.repository.get(reelId) ?: return@launch
-                        if (reel.paused) return@launch
+                        if (reel.paused || reel.done || !reel.remindEnabled) return@launch
                         scheduler.scheduleSnooze(
                             reelId = reel.id,
                             triggerAt = System.currentTimeMillis() + SNOOZE_MILLIS
@@ -48,8 +49,26 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     }
 
                     ACTION_DONE -> {
-                        app.repository.markDone(reelId)
-                        scheduler.cancel(reelId)
+                        val reel = app.repository.get(reelId) ?: return@launch
+                        val transition = ReelLifecycleLogic.onNotificationDone(reel)
+                        app.repository.applyDoneTransition(
+                            id = reelId,
+                            done = transition.newDone,
+                            nextTriggerAt = transition.newNextTriggerAt,
+                            logWatch = transition.logWatch
+                        )
+                        if (transition.shouldCancelAlarm) {
+                            scheduler.cancel(reelId)
+                        }
+                        if (transition.shouldScheduleAlarm && transition.newNextTriggerAt > 0L) {
+                            scheduler.schedule(
+                                reel = reel.copy(
+                                    done = transition.newDone,
+                                    nextTriggerAt = transition.newNextTriggerAt
+                                ),
+                                triggerAt = transition.newNextTriggerAt
+                            )
+                        }
                         NotificationHelper.cancel(context, reelId)
                     }
                 }

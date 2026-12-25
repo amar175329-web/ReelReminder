@@ -66,4 +66,15 @@ object ShareDiagnosticsStore {
             hasStreamExtra = hasStream
         )
     }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_MIME)
+            .remove(KEY_KEYS)
+            .remove(KEY_URL)
+            .remove(KEY_CODE)
+            .remove(KEY_STREAM)
+            .apply()
+    }
 }

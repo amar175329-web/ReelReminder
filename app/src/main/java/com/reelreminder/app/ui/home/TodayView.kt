@@ -97,6 +97,7 @@ fun TodayView(
     reels: List<Reel>,
     categories: List<Category>,
     streakStats: StreakStats,
+    watchedTodayReelIds: Set<Long> = emptySet(),
     clipboardUrl: String?,
     onDismissClipboard: () -> Unit,
     onSaveClipboard: (String) -> Unit,
@@ -122,11 +123,15 @@ fun TodayView(
 
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
 
-    val sections = remember(reels) { TodayGrouping.group(reels) }
+    val sections = remember(reels, watchedTodayReelIds) {
+        TodayGrouping.group(reels, watchedTodayReelIds = watchedTodayReelIds)
+    }
     val pendingReels = sections.carousel
     val todaysPlan = sections.todaysPlan
     val comingUp = sections.comingUp
-    val watchedCount = remember(todaysPlan) { todaysPlan.count { it.done } }
+    val watchedCount = remember(todaysPlan, watchedTodayReelIds) {
+        todaysPlan.count { it.id in watchedTodayReelIds }
+    }
     val totalCount = todaysPlan.size
 
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
@@ -419,6 +424,7 @@ fun TodayView(
                                 reel = reel,
                                 category = cat,
                                 categoryColors = catColors,
+                                isWatchedToday = reel.id in watchedTodayReelIds,
                                 isDark = isDark,
                                 onToggleDone = { onToggleDone(reel) },
                                 onPlay = { onPlayReel(reel) },
@@ -540,6 +546,7 @@ private fun TimelineItemRow(
     reel: Reel,
     category: Category?,
     categoryColors: List<Color>,
+    isWatchedToday: Boolean,
     isDark: Boolean,
     onToggleDone: () -> Unit,
     onPlay: () -> Unit,
@@ -575,7 +582,7 @@ private fun TimelineItemRow(
                 modifier = Modifier
                     .size(13.dp)
                     .clip(CircleShape)
-                    .background(if (reel.done) TealDark else chipColor)
+                    .background(if (isWatchedToday) TealDark else chipColor)
                     .border(2.dp, TealDark, CircleShape)
             )
         }
@@ -586,10 +593,10 @@ private fun TimelineItemRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = reel.note.ifBlank { "Saved reel" },
-                color = if (reel.done) muteColor else inkColor,
+                color = if (isWatchedToday) muteColor else inkColor,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                textDecoration = if (reel.done) TextDecoration.LineThrough else null,
+                textDecoration = if (isWatchedToday) TextDecoration.LineThrough else null,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -620,15 +627,15 @@ private fun TimelineItemRow(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (reel.done) TealDark else chipColor)
-                    .border(1.5.dp, if (reel.done) TealDark else muteColor.copy(alpha = 0.5f), CircleShape)
+                    .background(if (isWatchedToday) TealDark else chipColor)
+                    .border(1.5.dp, if (isWatchedToday) TealDark else muteColor.copy(alpha = 0.5f), CircleShape)
                     .clickable(onClick = onToggleDone),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.Check,
-                    contentDescription = "Mark watched",
-                    tint = if (reel.done) Color.White else Color.Transparent,
+                    contentDescription = if (isWatchedToday) "Mark not watched" else "Mark watched",
+                    tint = if (isWatchedToday) Color.White else Color.Transparent,
                     modifier = Modifier.size(18.dp)
                 )
             }

@@ -29,6 +29,21 @@ class ReelRepository(
 
     suspend fun setPaused(id: Long, paused: Boolean) = reelDao.setPaused(id, paused)
 
+    suspend fun applyDoneTransition(
+        id: Long,
+        done: Boolean,
+        nextTriggerAt: Long,
+        logWatch: Boolean,
+        clearTodayWatchSince: Long? = null
+    ) {
+        reelDao.setDone(id, done = done, nextTriggerAt = nextTriggerAt)
+        if (logWatch) {
+            watchLogDao.insert(WatchLog(reelId = id))
+        } else if (clearTodayWatchSince != null) {
+            watchLogDao.deleteSince(id, clearTodayWatchSince)
+        }
+    }
+
     suspend fun markDone(id: Long) {
         reelDao.setDone(id, done = true, nextTriggerAt = 0L)
         watchLogDao.insert(WatchLog(reelId = id))
