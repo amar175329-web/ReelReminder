@@ -51,6 +51,7 @@ import com.reelreminder.app.ui.home.TodayView
 import com.reelreminder.app.ui.player.PlayerScreen
 import com.reelreminder.app.ui.schedule.AddReelSheet
 import com.reelreminder.app.ui.schedule.ScheduleViewModel
+import com.reelreminder.app.ui.settings.ReminderHealthDialog
 import com.reelreminder.app.ui.settings.SettingsDialog
 import com.reelreminder.app.ui.stats.StatsDialog
 import com.reelreminder.app.ui.theme.DarkB1
@@ -102,6 +103,7 @@ fun ReelReminderApp(
     var sheetCategoryId by rememberSaveable { mutableLongStateOf(1L) }
     var session by rememberSaveable { mutableIntStateOf(0) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showReminderHealth by rememberSaveable { mutableStateOf(false) }
     var showStats by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
     var selectedOpenMethod by remember { mutableStateOf(DebugPrefs.getOpenMethod(context)) }
@@ -253,8 +255,9 @@ fun ReelReminderApp(
         }
     }
 
-    BackHandler(enabled = activePlayerReelId != null || showSettings || showStats || selectedCategory != null || showSheet) {
+    BackHandler(enabled = activePlayerReelId != null || showSettings || showReminderHealth || showStats || selectedCategory != null || showSheet) {
         when {
+            showReminderHealth -> showReminderHealth = false
             showSettings -> showSettings = false
             showStats -> showStats = false
             activePlayerReelId != null -> activePlayerReelId = null
@@ -465,6 +468,10 @@ fun ReelReminderApp(
                     snackbarHostState.showSnackbar("Created debug reel without link")
                 }
             },
+            onOpenReminderHealth = {
+                showSettings = false
+                showReminderHealth = true
+            },
             onExportBackup = {
                 showSettings = false
                 exportLauncher.launch("reelreminder-backup.json")
@@ -478,6 +485,23 @@ fun ReelReminderApp(
                 confirmDeleteAll = true
             },
             onDismiss = { showSettings = false }
+        )
+    }
+
+    if (showReminderHealth) {
+        val activeCount = remember(reels) {
+            reels.count { !it.done && !it.paused && it.nextTriggerAt > 0L }
+        }
+        ReminderHealthDialog(
+            activeScheduledCount = activeCount,
+            onScheduleTestAlarm = {
+                AlarmScheduler(context).scheduleTestAlarm(10_000L)
+                showReminderHealth = false
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Test reminder set for 10 seconds — close the app to check.")
+                }
+            },
+            onDismiss = { showReminderHealth = false }
         )
     }
 

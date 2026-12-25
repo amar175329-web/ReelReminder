@@ -38,6 +38,7 @@ fun SettingsDialog(
     lastShared: ShareDiagnosticSnapshot?,
     onSelectMethod: (OpenMethod) -> Unit,
     onCreateReelWithoutLink: () -> Unit,
+    onOpenReminderHealth: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onDeleteAllData: () -> Unit,
@@ -152,6 +153,12 @@ fun SettingsDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Create reel without link")
+                }
+                OutlinedButton(
+                    onClick = onOpenReminderHealth,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Reminder health check")
                 }
                 HorizontalDivider()
                 Text(

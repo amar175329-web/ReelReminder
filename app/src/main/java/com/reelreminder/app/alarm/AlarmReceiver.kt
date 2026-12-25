@@ -19,6 +19,12 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_FIRE) return
 
+        val isTest = intent.getBooleanExtra(EXTRA_IS_TEST, false)
+        if (isTest) {
+            runCatching { NotificationHelper.showTestNotification(context) }
+            return
+        }
+
         val reelId = intent.getLongExtra(EXTRA_REEL_ID, -1L)
         if (reelId <= 0L) return
         val isSnooze = intent.getBooleanExtra(EXTRA_IS_SNOOZE, false)
@@ -85,5 +91,6 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_FIRE = "com.reelreminder.app.action.FIRE_REMINDER"
         const val EXTRA_REEL_ID = "extra_reel_id"
         const val EXTRA_IS_SNOOZE = "extra_is_snooze"
+        const val EXTRA_IS_TEST = "extra_is_test"
     }
 }

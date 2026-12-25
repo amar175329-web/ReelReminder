@@ -25,6 +25,21 @@ class AlarmScheduler(context: Context) {
         setAlarm(snoozePendingIntent(reelId), triggerAt)
     }
 
+    /** Issue 35: Schedules a real AlarmManager test notification so owner can close the app and verify firing. */
+    fun scheduleTestAlarm(delayMillis: Long = 10_000L) {
+        val intent = Intent(appContext, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_FIRE
+            putExtra(AlarmReceiver.EXTRA_IS_TEST, true)
+        }
+        val pi = PendingIntent.getBroadcast(
+            appContext,
+            TEST_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        setAlarm(pi, System.currentTimeMillis() + delayMillis.coerceAtLeast(2_000L))
+    }
+
     fun cancel(reelId: Long) {
         alarmManager.cancel(firePendingIntent(reelId))
         alarmManager.cancel(snoozePendingIntent(reelId))
@@ -78,6 +93,8 @@ class AlarmScheduler(context: Context) {
     }
 
     companion object {
+        private const val TEST_REQUEST_CODE = 0x3FFF_FFFE
+
         fun requestCode(reelId: Long): Int =
             (reelId xor (reelId ushr 32)).toInt()
 

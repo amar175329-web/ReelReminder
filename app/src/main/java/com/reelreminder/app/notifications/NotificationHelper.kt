@@ -157,9 +157,35 @@ object NotificationHelper {
         manager.notify(notificationId(reel.id), builder.build())
     }
 
+    fun showTestNotification(context: Context) {
+        createChannel(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_reel)
+            .setContentTitle("Reminder health check passed")
+            .setContentText("Your reminders can fire even when ReelReminder is closed.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(ContextCompat.getColor(context, R.color.notification_color))
+            .setAutoCancel(true)
+        manager.notify(TEST_NOTIFICATION_ID, builder.build())
+    }
+
     fun cancel(context: Context, reelId: Long) {
         NotificationManagerCompat.from(context).cancel(notificationId(reelId))
     }
+
+    private const val TEST_NOTIFICATION_ID = 0x7FFF_0001
 
     private fun actionPendingIntent(
         context: Context,
