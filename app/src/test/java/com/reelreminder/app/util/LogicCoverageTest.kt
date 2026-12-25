@@ -62,7 +62,8 @@ class LogicCoverageTest {
         val onceFuture = Reel(url = "https://www.instagram.com/reel/A12345/", nextTriggerAt = now.toEpochMilli() + 60_000L)
         assertEquals(onceFuture.nextTriggerAt, NextTriggerCalculator.nextAfter(onceFuture, now, utc))
         val onceLate = Reel(url = "https://www.instagram.com/reel/A12345/", nextTriggerAt = now.toEpochMilli() - 60_000L)
-        assertEquals(now.plusSeconds(5).toEpochMilli(), NextTriggerCalculator.nextAfter(onceLate, now, utc))
+        // Phase B-r1: expired ONCE reminders return 0L so they do not re-fire on boot/reschedule.
+        assertEquals(0L, NextTriggerCalculator.nextAfter(onceLate, now, utc))
 
         val recurring = Reel(
             url = "https://www.instagram.com/reel/A12345/",
