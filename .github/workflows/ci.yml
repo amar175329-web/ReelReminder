@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, v6/work]
+  push:
+    branches: [main, v6/work, "gap/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android Lint, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK (API 36)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
+
+      - name: Run lint, unit tests, and assembleDebug
+        run: |
+          chmod +x gradlew tools/aapt2/aapt2
+          ./gradlew --no-daemon lintDebug testDebugUnitTest assembleDebug
+
+      - name: Upload lint and test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/tests/testDebugUnitTest/
+
+  security:
+    name: Secrets & Dependency Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout full history for gitleaks
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks v8.30.1
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Run gitleaks (git history and working tree)
+        run: |
+          gitleaks git -v
+          gitleaks dir -v .
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Check production dependencies via OSV.dev
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon -q :app:dependencies --configuration releaseRuntimeClasspath > /tmp/release-deps.txt
+          python3 - <<'PY'
+          import json, re, urllib.request
+          dep_re = re.compile(r"[+\\]---\s+([A-Za-z0-9_.\-]+):([A-Za-z0-9_.\-]+):([A-Za-z0-9_.\-+]+)(?:\s+->\s+([A-Za-z0-9_.\-+]+))?")
+          coords = set()
+          for line in open("/tmp/release-deps.txt", encoding="utf-8"):
+              if "project " in line:
+                  continue
+              m = dep_re.search(line)
+              if not m:
+                  continue
+              g, a, v1, v2 = m.groups()
+              v = v2 or v1
+              if v != "FAILED":
+                  coords.add((f"{g}:{a}", v))
+          sorted_coords = sorted(coords)
+          print(f"Resolved {len(sorted_coords)} unique releaseRuntimeClasspath artifacts.")
+          vulns = []
+          for i in range(0, len(sorted_coords), 100):
+              chunk = sorted_coords[i:i+100]
+              payload = {"queries": [{"package": {"ecosystem": "Maven", "name": n}, "version": v} for n, v in chunk]}
+              req = urllib.request.Request(
+                  "https://api.osv.dev/v1/querybatch",
+                  data=json.dumps(payload).encode(),
+                  headers={"Content-Type": "application/json"},
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  data = json.loads(resp.read().decode())
+              for (n, v), res in zip(chunk, data.get("results", [])):
+                  if res.get("vulns"):
+                      vulns.append((n, v, [x["id"] for x in res["vulns"]]))
+          if vulns:
+              for n, v, ids in vulns:
+                  print(f"VULN: {n}:{v} -> {ids}")
+              raise SystemExit(1)
+          print("0 vulnerabilities found in OSV.dev.")
+          PY
