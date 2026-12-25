@@ -140,13 +140,16 @@ fun ReelReminderApp(
     ) { uri ->
         if (uri != null) {
             coroutineScope.launch {
-                val count = runCatching {
+                val result = runCatching {
                     val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    if (json != null) viewModel.importBackupJson(json) else -1
-                }.getOrDefault(-1)
-                snackbarHostState.showSnackbar(
-                    if (count >= 0) "Imported $count reels" else "Invalid backup file"
-                )
+                    if (json != null) viewModel.importBackupJson(json) else null
+                }.getOrNull()
+                val msg = when {
+                    result == null -> "Invalid backup file"
+                    result.skippedDuplicates > 0 -> "Imported ${result.imported} items (${result.skippedDuplicates} duplicate(s) skipped)"
+                    else -> "Imported ${result.imported} items"
+                }
+                snackbarHostState.showSnackbar(msg)
             }
         }
     }
@@ -451,6 +454,7 @@ fun ReelReminderApp(
         AddReelSheet(
             state = scheduleState,
             categories = categories,
+            existingReels = reels,
             selectedCategoryId = scheduleState.categoryId,
             onCategoryChange = scheduleViewModel::updateCategory,
             onAddNewCategory = { name -> viewModel.addCategory(name) },

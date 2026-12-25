@@ -13,6 +13,7 @@ import com.reelreminder.app.notifications.NotificationHelper
 import com.reelreminder.app.ui.components.AppTab
 import com.reelreminder.app.util.BackupCodec
 import com.reelreminder.app.util.CoverStorage
+import com.reelreminder.app.util.DuplicateDetector
 import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.NextTriggerCalculator
 import com.reelreminder.app.util.ReelLifecycleLogic
@@ -290,23 +291,47 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    suspend fun importBackupJson(json: String): Int {
-        val payload = BackupCodec.decode(json) ?: return -1
+    data class BackupImportResult(val imported: Int, val skippedDuplicates: Int)
+
+    suspend fun importBackupJson(json: String): BackupImportResult? {
+        val payload = BackupCodec.decode(json) ?: return null
+        val existingCats = repository.getAllCategories().toMutableList()
+        val catIdMap = mutableMapOf<Long, Long>()
+
         payload.categories.forEach { cat ->
-            if (repository.getCategory(cat.id) == null) {
-                repository.insertCategory(cat)
+            val matchByName = existingCats.firstOrNull { it.name.equals(cat.name, ignoreCase = true) }
+            val matchById = existingCats.firstOrNull { it.id == cat.id }
+            when {
+                matchByName != null -> catIdMap[cat.id] = matchByName.id
+                matchById != null -> {
+                    val newId = repository.insertCategory(cat.copy(id = 0L))
+                    catIdMap[cat.id] = newId
+                    existingCats.add(cat.copy(id = newId))
+                }
+                else -> {
+                    val newId = repository.insertCategory(cat)
+                    catIdMap[cat.id] = newId
+                    existingCats.add(cat.copy(id = newId))
+                }
             }
         }
+
+        val fallbackCatId = existingCats.firstOrNull()?.id ?: 1L
+        val deduped = DuplicateDetector.filterNonDuplicates(
+            importedReels = payload.reels,
+            existingReels = repository.getAllReels()
+        )
         var count = 0
-        payload.reels.forEach { reel ->
-            val id = repository.insert(reel.copy(id = 0L))
+        deduped.uniqueReels.forEach { reel ->
+            val mappedCategoryId = catIdMap[reel.categoryId] ?: fallbackCatId
+            val id = repository.insert(reel.copy(id = 0L, categoryId = mappedCategoryId))
             val saved = repository.get(id)
             if (saved != null && !saved.done && !saved.paused && saved.remindEnabled && saved.nextTriggerAt > System.currentTimeMillis()) {
                 scheduler.schedule(saved, saved.nextTriggerAt)
             }
             count++
         }
-        return count
+        return BackupImportResult(imported = count, skippedDuplicates = deduped.skippedCount)
     }
 
     fun rescheduleAll() {

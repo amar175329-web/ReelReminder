@@ -100,6 +100,7 @@ import com.reelreminder.app.ui.theme.TealPrimary
 import com.reelreminder.app.ui.theme.ThemeMode
 import com.reelreminder.app.ui.theme.parseColorPair
 import com.reelreminder.app.util.CoverStorage
+import com.reelreminder.app.util.DuplicateDetector
 import com.reelreminder.app.util.TimeUtils
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -110,6 +111,7 @@ import java.util.Locale
 fun AddReelSheet(
     state: ScheduleUiState,
     categories: List<Category>,
+    existingReels: List<Reel> = emptyList(),
     selectedCategoryId: Long,
     onCategoryChange: (Long) -> Unit,
     onAddNewCategory: (String) -> Unit,
@@ -273,6 +275,31 @@ fun AddReelSheet(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+                    } else {
+                        val duplicate = remember(state.url, existingReels, state.reelId) {
+                            DuplicateDetector.findDuplicate(
+                                candidateUrl = state.url,
+                                existingReels = existingReels,
+                                excludeReelId = state.reelId
+                            )
+                        }
+                        if (duplicate != null) {
+                            val dupCollection = categories.firstOrNull { it.id == duplicate.categoryId }?.name ?: "Vault"
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFFFEF3C7))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = "Already saved in $dupCollection. Saving will add a second copy.",
+                                    color = Color(0xFF78350F),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                     }
 
                     OutlinedTextField(
