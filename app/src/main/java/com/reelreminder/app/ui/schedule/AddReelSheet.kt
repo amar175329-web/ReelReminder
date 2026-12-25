@@ -37,8 +37,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -199,11 +201,16 @@ fun AddReelSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(bottom = 24.dp),
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Top Preview + Link + Note
@@ -671,41 +678,49 @@ fun AddReelSheet(
                 }
             }
 
-            // Issue 13: Explicit Save + Cancel buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // Issue 41: Pinned Cancel + Save footer outside scroll container so buttons are never cut
+        }
+        HorizontalDivider(color = edgeColor)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(sheetBg)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .weight(0.38f)
+                    .height(52.dp),
+                shape = CircleShape
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .weight(0.38f)
-                        .height(54.dp),
-                    shape = CircleShape
-                ) {
-                    Text("Cancel", fontWeight = FontWeight.Bold, color = inkColor)
-                }
-                Button(
-                    onClick = onSave,
-                    enabled = !state.isSaving,
-                    modifier = Modifier
-                        .weight(0.62f)
-                        .height(54.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = TealDark)
-                ) {
-                    Text(
-                        text = when {
-                            state.reelId != null -> stringResource(R.string.save_edit)
-                            !state.remindEnabled -> "Save to Vault"
-                            else -> stringResource(R.string.save_new)
-                        },
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        color = Color.White
-                    )
-                }
+                Text("Cancel", fontWeight = FontWeight.Bold, color = inkColor)
             }
+            Button(
+                onClick = onSave,
+                enabled = !state.isSaving,
+                modifier = Modifier
+                    .weight(0.62f)
+                    .height(52.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = TealDark,
+                    contentColor = Color.White
+                )
+            ) {
+                Text(
+                    text = when {
+                        state.reelId != null -> stringResource(R.string.save_edit)
+                        !state.remindEnabled -> "Save to Vault"
+                        else -> stringResource(R.string.save_new)
+                    },
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = Color.White
+                )
+            }
+        }
         }
     }
 
@@ -715,6 +730,7 @@ fun AddReelSheet(
             val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.dateUtcMillis)
             DatePickerDialog(
                 onDismissRequest = { showDatePicker = false },
+                colors = DatePickerDefaults.colors(containerColor = Color.White),
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -722,16 +738,19 @@ fun AddReelSheet(
                             showDatePicker = false
                         }
                     ) {
-                        Text("OK", fontWeight = FontWeight.Bold)
+                        Text("OK", fontWeight = FontWeight.Bold, color = TealDark)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDatePicker = false }) {
-                        Text("Cancel")
+                        Text("Cancel", color = TealDark)
                     }
                 }
             ) {
-                DatePicker(state = pickerState)
+                DatePicker(
+                    state = pickerState,
+                    colors = DatePickerDefaults.colors(containerColor = Color.White)
+                )
             }
         }
     }
@@ -741,6 +760,7 @@ fun AddReelSheet(
             val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.endDateUtcMillis)
             DatePickerDialog(
                 onDismissRequest = { showEndDatePicker = false },
+                colors = DatePickerDefaults.colors(containerColor = Color.White),
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -748,16 +768,19 @@ fun AddReelSheet(
                             showEndDatePicker = false
                         }
                     ) {
-                        Text("OK", fontWeight = FontWeight.Bold)
+                        Text("OK", fontWeight = FontWeight.Bold, color = TealDark)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showEndDatePicker = false }) {
-                        Text("Cancel")
+                        Text("Cancel", color = TealDark)
                     }
                 }
             ) {
-                DatePicker(state = pickerState)
+                DatePicker(
+                    state = pickerState,
+                    colors = DatePickerDefaults.colors(containerColor = Color.White)
+                )
             }
         }
     }
