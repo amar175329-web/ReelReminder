@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -17,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.ui.player.PlayerScreen
+import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.ReelReminderTheme
 import com.reelreminder.app.util.AndroidReelLaunchDelegate
 import com.reelreminder.app.util.DebugPrefs
@@ -30,23 +32,25 @@ import kotlinx.coroutines.launch
  */
 class PlayerActivity : ComponentActivity() {
 
-    private val currentReelId = mutableStateOf(-1L)
+    private val currentReelId = mutableLongStateOf(-1L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        currentReelId.value = extractReelId(intent)
+        currentReelId.longValue = extractReelId(intent)
 
         val app = application as ReelReminderApplication
+        val themeMode = DebugPrefs.getThemeMode(this)
 
         setContent {
-            ReelReminderTheme {
+            ReelReminderTheme(themeMode = themeMode) {
+                val isDark = LocalAppDarkTheme.current
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, window.decorView)
-                    controller.isAppearanceLightStatusBars = true
-                    controller.isAppearanceLightNavigationBars = true
+                    controller.isAppearanceLightStatusBars = !isDark
+                    controller.isAppearanceLightNavigationBars = !isDark
                 }
-                val reelId = currentReelId.value
+                val reelId = currentReelId.longValue
                 var loadedReel by remember(reelId) { mutableStateOf<Reel?>(null) }
                 val scope = rememberCoroutineScope()
 
@@ -90,7 +94,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        currentReelId.value = extractReelId(intent)
+        currentReelId.longValue = extractReelId(intent)
     }
 
     private fun extractReelId(intent: Intent?): Long {

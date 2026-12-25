@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.reelreminder.app.data.Category
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.ui.theme.DarkB2
+import com.reelreminder.app.ui.theme.DarkChip
 import com.reelreminder.app.ui.theme.DarkInk
 import com.reelreminder.app.ui.theme.LightChip
 import com.reelreminder.app.ui.theme.LightInk
@@ -105,7 +106,7 @@ fun StatsDialog(
                                 modifier = Modifier
                                     .size(26.dp)
                                     .clip(CircleShape)
-                                    .background(if (active) TealDark else LightChip)
+                                    .background(if (active) TealDark else if (isDark) DarkChip else LightChip)
                             )
                         }
                     }
@@ -140,7 +141,11 @@ fun StatsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(
+                    text = "Close",
+                    color = if (isDark) MaterialTheme.colorScheme.primary else TealDark,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                )
             }
         }
     )

@@ -57,6 +57,10 @@ import com.reelreminder.app.data.Category
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.data.ScheduleType
 import com.reelreminder.app.data.daySet
+import com.reelreminder.app.ui.theme.DarkB2
+import com.reelreminder.app.ui.theme.DarkInk
+import com.reelreminder.app.ui.theme.LightInk
+import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.RedDot
 import com.reelreminder.app.ui.theme.TealDark
 import com.reelreminder.app.ui.theme.parseColorPair
@@ -211,13 +215,16 @@ fun ReelPoster(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                        val isDark = LocalAppDarkTheme.current
                         DropdownMenu(
                             expanded = menuOpen,
-                            onDismissRequest = { menuOpen = false }
+                            onDismissRequest = { menuOpen = false },
+                            containerColor = if (isDark) DarkB2 else Color.White
                         ) {
+                            val menuInk = if (isDark) DarkInk else LightInk
                             if (onPreview != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Preview here") },
+                                    text = { Text("Preview here", color = menuInk) },
                                     onClick = {
                                         menuOpen = false
                                         onPreview()
@@ -226,7 +233,7 @@ fun ReelPoster(
                             }
                             if (onClick != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Edit") },
+                                    text = { Text("Edit", color = menuInk) },
                                     onClick = {
                                         menuOpen = false
                                         onClick()
@@ -235,7 +242,7 @@ fun ReelPoster(
                             }
                             if (onToggleDone != null) {
                                 DropdownMenuItem(
-                                    text = { Text(if (reel.done) "Mark not watched" else "Mark watched") },
+                                    text = { Text(if (reel.done) "Mark not watched" else "Mark watched", color = menuInk) },
                                     onClick = {
                                         menuOpen = false
                                         onToggleDone()
@@ -244,7 +251,7 @@ fun ReelPoster(
                             }
                             if (onTogglePause != null) {
                                 DropdownMenuItem(
-                                    text = { Text(if (reel.paused) "Resume" else "Pause") },
+                                    text = { Text(if (reel.paused) "Resume" else "Pause", color = menuInk) },
                                     onClick = {
                                         menuOpen = false
                                         onTogglePause()

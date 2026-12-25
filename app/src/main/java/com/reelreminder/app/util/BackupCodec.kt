@@ -14,6 +14,25 @@ data class BackupPayload(
 )
 
 /**
+ * Pure JVM-testable validators used during backup JSON import.
+ */
+object BackupValidation {
+    fun sanitizeCategoryName(raw: String?): String? =
+        raw?.trim()?.take(80)?.ifEmpty { null }
+
+    fun sanitizeImportedUrl(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return ""
+        return LinkParser.parse(trimmed)?.canonicalUrl
+    }
+
+    fun sanitizeHexColor(raw: String?, fallback: String): String {
+        val candidate = raw?.trim().orEmpty()
+        return if (candidate.matches(Regex("^#[0-9a-fA-F]{6}$"))) candidate else fallback
+    }
+}
+
+/**
  * Local JSON export/import for user backup (ADR-2, Issue 17). No secrets or tokens.
  */
 object BackupCodec {
@@ -53,6 +72,8 @@ object BackupCodec {
                     put("endType", r.endType.name)
                     if (r.endDateIso != null) put("endDateIso", r.endDateIso)
                     if (r.endAfterCount != null) put("endAfterCount", r.endAfterCount)
+                    put("firedCount", r.firedCount)
+                    put("createdAt", r.createdAt)
                     put("remindEnabled", r.remindEnabled)
                     if (r.metaTitle != null) put("metaTitle", r.metaTitle)
                     if (r.metaAuthor != null) put("metaAuthor", r.metaAuthor)
@@ -73,12 +94,13 @@ object BackupCodec {
             val catsArr = root.optJSONArray("categories") ?: JSONArray()
             for (i in 0 until catsArr.length()) {
                 val o = catsArr.getJSONObject(i)
+                val cleanName = BackupValidation.sanitizeCategoryName(o.optString("name", "")) ?: continue
                 cats.add(
                     Category(
                         id = o.optLong("id", 0L),
-                        name = o.getString("name"),
-                        gradientStart = o.optString("gradientStart", "#0d9488"),
-                        gradientEnd = o.optString("gradientEnd", "#134e4a"),
+                        name = cleanName,
+                        gradientStart = BackupValidation.sanitizeHexColor(o.optString("gradientStart", ""), "#0f766e"),
+                        gradientEnd = BackupValidation.sanitizeHexColor(o.optString("gradientEnd", ""), "#134e4a"),
                         isDefault = o.optBoolean("isDefault", false)
                     )
                 )
@@ -88,19 +110,21 @@ object BackupCodec {
             val reelsArr = root.optJSONArray("reels") ?: JSONArray()
             for (i in 0 until reelsArr.length()) {
                 val o = reelsArr.getJSONObject(i)
+                val safeUrl = BackupValidation.sanitizeImportedUrl(o.optString("url", "")) ?: continue
                 reels.add(
                     Reel(
-                        url = o.optString("url", ""),
-                        note = o.optString("note", ""),
-                        categoryId = o.optLong("categoryId", 1L),
+                        url = safeUrl,
+                        note = o.optString("note", "").trim(),
+                        categoryId = o.optLong("categoryId", 1L).coerceAtLeast(1L),
                         scheduleType = ScheduleType.entries.firstOrNull {
                             it.name == o.optString("scheduleType")
                         } ?: ScheduleType.ONCE,
-                        time = o.optString("time", "09:00"),
+                        time = o.optString("time", "09:00").takeIf { TimeUtils.parseTime(it) != null } ?: "09:00",
                         daysOfWeek = o.optString("daysOfWeek", ""),
-                        nextTriggerAt = o.optLong("nextTriggerAt", 0L),
+                        nextTriggerAt = o.optLong("nextTriggerAt", 0L).coerceAtLeast(0L),
                         done = o.optBoolean("done", false),
                         paused = o.optBoolean("paused", false),
+                        createdAt = o.optLong("createdAt", System.currentTimeMillis()).coerceAtLeast(0L),
                         repeatInterval = o.optInt("repeatInterval", 1).coerceAtLeast(1),
                         repeatUnit = RepeatUnit.entries.firstOrNull {
                             it.name == o.optString("repeatUnit")
@@ -109,7 +133,8 @@ object BackupCodec {
                             it.name == o.optString("endType")
                         } ?: EndType.NEVER,
                         endDateIso = o.optString("endDateIso", "").ifBlank { null },
-                        endAfterCount = if (o.has("endAfterCount")) o.optInt("endAfterCount") else null,
+                        endAfterCount = if (o.has("endAfterCount")) o.optInt("endAfterCount").coerceAtLeast(1) else null,
+                        firedCount = o.optInt("firedCount", 0).coerceAtLeast(0),
                         remindEnabled = o.optBoolean("remindEnabled", true),
                         metaTitle = o.optString("metaTitle", "").ifBlank { null },
                         metaAuthor = o.optString("metaAuthor", "").ifBlank { null },

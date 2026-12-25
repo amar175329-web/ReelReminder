@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -185,7 +187,8 @@ fun AddReelSheet(
             repeatInterval = state.repeatInterval,
             repeatUnit = state.repeatUnit,
             coverUri = state.coverUri,
-            remindEnabled = state.remindEnabled
+            remindEnabled = state.remindEnabled,
+            metaThumbnailUrl = state.metaThumbnailUrl
         )
     }
 
@@ -195,6 +198,11 @@ fun AddReelSheet(
         containerColor = sheetBg,
         scrimColor = Color(0x6604201F),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = if (isDark) DarkEdge else Color(0xFFCFE3E1)
+            )
+        },
         modifier = Modifier.statusBarsPadding()
     ) {
         Column(
@@ -374,6 +382,7 @@ fun AddReelSheet(
                                 showNewCategoryInput = false
                             }
                         },
+                        enabled = newCategoryName.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = TealDark,
                             contentColor = Color.White
@@ -692,6 +701,7 @@ fun AddReelSheet(
         ) {
             OutlinedButton(
                 onClick = onDismiss,
+                border = BorderStroke(1.dp, edgeColor),
                 modifier = Modifier
                     .weight(0.38f)
                     .height(52.dp),
@@ -807,12 +817,12 @@ fun AddReelSheet(
                             showTimePicker = false
                         }
                     ) {
-                        Text("OK", fontWeight = FontWeight.Bold)
+                        Text("OK", fontWeight = FontWeight.Bold, color = TealDark)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showTimePicker = false }) {
-                        Text("Cancel")
+                        Text("Cancel", color = TealDark)
                     }
                 }
             )

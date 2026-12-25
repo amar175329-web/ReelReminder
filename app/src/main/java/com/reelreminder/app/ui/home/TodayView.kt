@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,6 +75,8 @@ import com.reelreminder.app.ui.components.ReelPoster
 import com.reelreminder.app.ui.components.formatPosterRepeat
 import com.reelreminder.app.ui.components.formatPosterTime
 import com.reelreminder.app.ui.components.glass
+import com.reelreminder.app.util.LinkParser
+import com.reelreminder.app.util.LinkPlatform
 import com.reelreminder.app.util.StreakStats
 import com.reelreminder.app.util.TodayGrouping
 import java.io.File
@@ -181,30 +184,38 @@ fun TodayView(
                     modifier = Modifier.weight(1f)
                 )
 
-                // Streak Chip (Issue 15: real streak, 0 on new install, opens Stats sheet)
+                // Streak Chip (Issue 15: real streak, 0 on new install, opens Stats sheet; 48dp touch target)
                 Box(
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clip(CircleShape)
-                        .background(chipColor)
                         .clickable(onClick = onOpenStats)
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(chipColor)
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LocalFireDepartment,
-                            contentDescription = "Open stats",
-                            tint = TealDark,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "${streakStats.currentStreakDays} ${if (streakStats.currentStreakDays == 1) "day" else "days"}",
-                            color = inkColor,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.LocalFireDepartment,
+                                contentDescription = "Open stats",
+                                tint = TealDark,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "${streakStats.currentStreakDays} ${if (streakStats.currentStreakDays == 1) "day" else "days"}",
+                                color = inkColor,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
 
@@ -501,8 +512,9 @@ fun TodayView(
                                         }
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
+                                        val comingUpFallback = platformSavedLabel(reel.url)
                                         Text(
-                                            text = reel.note.ifBlank { "Saved reel" },
+                                            text = reel.note.ifBlank { comingUpFallback },
                                             color = inkColor,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -518,18 +530,25 @@ fun TodayView(
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .size(38.dp)
+                                            .size(48.dp)
                                             .clip(CircleShape)
-                                            .background(Brush.linearGradient(listOf(TealDark, TealActionEnd)))
                                             .clickable { onPlayReel(reel) },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.PlayArrow,
-                                            contentDescription = "Play reel",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(Brush.linearGradient(listOf(TealDark, TealActionEnd))),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.PlayArrow,
+                                                contentDescription = "Open saved link",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -592,7 +611,7 @@ private fun TimelineItemRow(
         // Note and Category tag
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = reel.note.ifBlank { "Saved reel" },
+                text = reel.note.ifBlank { platformSavedLabel(reel.url) },
                 color = if (isWatchedToday) muteColor else inkColor,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -620,44 +639,56 @@ private fun TimelineItemRow(
 
         Spacer(Modifier.width(8.dp))
 
-        // Check and Play buttons
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Check button
+        // Check and Play buttons (48dp touch targets)
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(if (isWatchedToday) TealDark else chipColor)
-                    .border(1.5.dp, if (isWatchedToday) TealDark else muteColor.copy(alpha = 0.5f), CircleShape)
                     .clickable(onClick = onToggleDone),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = if (isWatchedToday) "Mark not watched" else "Mark watched",
-                    tint = if (isWatchedToday) Color.White else Color.Transparent,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (isWatchedToday) TealDark else chipColor)
+                        .border(1.5.dp, if (isWatchedToday) TealDark else muteColor.copy(alpha = 0.5f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = if (isWatchedToday) "Mark not watched" else "Mark watched",
+                        tint = if (isWatchedToday) Color.White else Color.Transparent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
 
-            // Go / Play button
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .shadow(6.dp, CircleShape, ambientColor = Color(0x660A7F86), spotColor = Color(0x660A7F86))
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(listOf(TealDark, TealActionEnd))
-                    )
                     .clickable(onClick = onPlay),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = "Play reel",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .shadow(6.dp, CircleShape, ambientColor = Color(0x660A7F86), spotColor = Color(0x660A7F86))
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(listOf(TealDark, TealActionEnd))
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = "Open saved link",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -669,6 +700,19 @@ private fun ClipboardBanner(
     onSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val platform = remember(url) { LinkParser.detectPlatform(url) }
+    val bannerTitle = if (platform == LinkPlatform.INSTAGRAM) {
+        stringResource(R.string.clipboard_banner_title)
+    } else {
+        "Save copied ${platform.label} link?"
+    }
+    val bannerSubtitle = when (platform) {
+        LinkPlatform.INSTAGRAM -> "Instagram reel link ready to save"
+        LinkPlatform.YOUTUBE -> "YouTube link ready to save"
+        LinkPlatform.X -> "X post link ready to save"
+        LinkPlatform.PINTEREST -> "Pinterest pin ready to save"
+        LinkPlatform.WEB -> "Web link ready to save"
+    }
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -684,13 +728,13 @@ private fun ClipboardBanner(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.clipboard_banner_title),
+                    text = bannerTitle,
                     color = Color(0xFF042F2E),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "Instagram reel link ready to save",
+                    text = bannerSubtitle,
                     color = TealDark,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -719,20 +763,10 @@ private fun ClipboardBanner(
     }
 }
 
-@Composable
-private fun CanvasBlobs(modifier: Modifier = Modifier) {
-    androidx.compose.foundation.Canvas(modifier = modifier) {
-        // Aqua blob at top-right
-        drawCircle(
-            color = AquaBlob,
-            radius = 160.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(size.width * 0.9f, 0f)
-        )
-        // Sky blob at bottom-left
-        drawCircle(
-            color = SkyBlob,
-            radius = 150.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(0f, size.height * 0.75f)
-        )
-    }
+private fun platformSavedLabel(url: String): String = when (LinkParser.detectPlatform(url)) {
+    LinkPlatform.INSTAGRAM -> "Saved Instagram reel"
+    LinkPlatform.YOUTUBE -> "Saved YouTube video"
+    LinkPlatform.X -> "Saved X post"
+    LinkPlatform.PINTEREST -> "Saved Pinterest pin"
+    LinkPlatform.WEB -> "Saved link"
 }

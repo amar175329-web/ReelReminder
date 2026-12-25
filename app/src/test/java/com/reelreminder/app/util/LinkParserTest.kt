@@ -79,6 +79,10 @@ class LinkParserTest {
         assertNull(LinkParser.parse("https://192.168.1.1/admin"))
         assertNull(LinkParser.parse("https://10.0.0.1/internal"))
         assertNull(LinkParser.parse("https://169.254.169.254/latest/meta-data/"))
+        assertNull(LinkParser.parse("https://127.1/secret"))
+        assertNull(LinkParser.parse("https://0x7f.0.0.1/secret"))
+        assertNull(LinkParser.parse("https://100.64.0.1/internal"))
+        assertNull(LinkParser.parse("https://instagram.com@evil.com/reel/AbCdE12345/"))
         assertNull(LinkParser.parse(""))
         assertNull(LinkParser.parse("not a url"))
     }

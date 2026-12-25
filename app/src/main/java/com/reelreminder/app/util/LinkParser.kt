@@ -39,6 +39,7 @@ object LinkParser {
         if (candidate.isEmpty() || candidate.any { it.isWhitespace() }) return null
 
         val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
+        if (!uri.rawUserInfo.isNullOrEmpty()) return null
         val scheme = uri.scheme?.lowercase() ?: return null
         val host = uri.host?.lowercase()?.trimEnd('.') ?: return null
         if (scheme != "https" || !isSafePublicHost(host)) return null
@@ -116,17 +117,29 @@ object LinkParser {
     private fun isSafePublicHost(host: String): Boolean {
         if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false
         if (!host.contains('.')) return false
-        // Reject private/loopback/link-local IPv4 literals
-        val ipv4 = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matchEntire(host)
-        if (ipv4 != null) {
-            val (a, b) = ipv4.groupValues[1].toInt() to ipv4.groupValues[2].toInt()
-            if (a == 127 || a == 10 || a == 0) return false
+        // Reject IPv6 loopback/bracketed literals
+        if (host.startsWith("[") || host.contains(":")) return false
+        // Reject shorthand numeric/hex/octal IPv4 forms (e.g. 127.1, 0x7f.1, 10.1)
+        val labels = host.split('.')
+        val allNumericOrHex = labels.all { label ->
+            label.isNotEmpty() && (
+                label.all { it.isDigit() } ||
+                    (label.startsWith("0x", ignoreCase = true) && label.length > 2 && label.drop(2).all { it.isDigit() || it.lowercaseChar() in 'a'..'f' })
+                )
+        }
+        if (allNumericOrHex) {
+            if (labels.size != 4 || labels.any { it.startsWith("0x", ignoreCase = true) || (it.length > 1 && it.startsWith("0")) }) {
+                return false
+            }
+            val octets = labels.map { it.toIntOrNull() ?: return false }
+            if (octets.any { it !in 0..255 }) return false
+            val (a, b) = octets[0] to octets[1]
+            if (a == 127 || a == 10 || a == 0 || a >= 224) return false
             if (a == 192 && b == 168) return false
             if (a == 172 && b in 16..31) return false
             if (a == 169 && b == 254) return false
+            if (a == 100 && b in 64..127) return false
         }
-        // Reject IPv6 loopback/bracketed literals
-        if (host.startsWith("[") || host.contains(":")) return false
         return true
     }
 

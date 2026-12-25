@@ -39,9 +39,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.reelreminder.app.data.Reel
+import com.reelreminder.app.ui.theme.DarkB1
+import com.reelreminder.app.ui.theme.DarkB2
+import com.reelreminder.app.ui.theme.DarkInk
+import com.reelreminder.app.ui.theme.DarkMute
 import com.reelreminder.app.ui.theme.LightB1
 import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LightMute
+import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.TealDark
 import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.LinkPlatform
@@ -63,6 +68,12 @@ fun PlayerScreen(
     onOpenInBrowser: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalAppDarkTheme.current
+    val bgColor = if (isDark) DarkB1 else LightB1
+    val cardColor = if (isDark) DarkB2 else Color.White
+    val inkColor = if (isDark) DarkInk else LightInk
+    val muteColor = if (isDark) DarkMute else LightMute
+
     val parsedLink = remember(reel?.url) { LinkParser.parse(reel?.url) }
     val parsed = remember(reel?.url) { ShortcodeParser.parse(reel?.url) }
     val shortcode = parsed?.shortcode
@@ -71,7 +82,7 @@ fun PlayerScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(LightB1)
+            .background(bgColor)
             .statusBarsPadding()
             .padding(16.dp)
     ) {
@@ -84,7 +95,7 @@ fun PlayerScreen(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
-                    tint = LightInk
+                    tint = inkColor
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -96,7 +107,7 @@ fun PlayerScreen(
                     },
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 17.sp,
-                    color = LightInk,
+                    color = inkColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -104,7 +115,7 @@ fun PlayerScreen(
                     Text(
                         text = reel?.note.orEmpty(),
                         fontSize = 13.sp,
-                        color = LightMute,
+                        color = muteColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -141,7 +152,7 @@ fun PlayerScreen(
                 enabled = parsedLink != null,
                 shape = RoundedCornerShape(999.dp)
             ) {
-                Text("Browser", fontWeight = FontWeight.SemiBold, color = LightInk)
+                Text("Browser", fontWeight = FontWeight.SemiBold, color = inkColor)
             }
         }
 
@@ -152,7 +163,7 @@ fun PlayerScreen(
                 .fillMaxWidth()
                 .weight(1f),
             shape = RoundedCornerShape(24.dp),
-            color = Color.White
+            color = cardColor
         ) {
             if (embedUrl != null) {
                 AndroidView(
@@ -197,7 +208,7 @@ fun PlayerScreen(
                             "Not saved: this item has no link"
                         },
                         style = MaterialTheme.typography.bodyLarge,
-                        color = LightMute
+                        color = muteColor
                     )
                 }
             }

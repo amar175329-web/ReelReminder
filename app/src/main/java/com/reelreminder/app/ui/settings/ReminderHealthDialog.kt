@@ -208,13 +208,9 @@ private fun openHealthSetting(context: Context, action: HealthAction) {
             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         }
         HealthAction.CHANNEL -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.CHANNEL_ID)
-                }
-            } else {
-                appDetailsIntent(context)
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.CHANNEL_ID)
             }
         }
         HealthAction.EXACT_ALARM -> {
