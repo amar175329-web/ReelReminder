@@ -51,6 +51,15 @@ class ReelRepository(
     suspend fun updateNextTrigger(id: Long, nextTriggerAt: Long) =
         reelDao.updateNextTrigger(id, nextTriggerAt)
 
+    suspend fun updateMetadata(
+        id: Long,
+        title: String?,
+        author: String?,
+        description: String?,
+        thumbnailUrl: String?,
+        source: String?
+    ) = reelDao.updateMetadata(id, title, author, description, thumbnailUrl, source)
+
     suspend fun getCategory(id: Long): Category? = categoryDao.getById(id)
 
     suspend fun getAllCategories(): List<Category> = categoryDao.getAll()

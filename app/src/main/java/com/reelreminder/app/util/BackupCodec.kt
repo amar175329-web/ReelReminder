@@ -54,6 +54,11 @@ object BackupCodec {
                     if (r.endDateIso != null) put("endDateIso", r.endDateIso)
                     if (r.endAfterCount != null) put("endAfterCount", r.endAfterCount)
                     put("remindEnabled", r.remindEnabled)
+                    if (r.metaTitle != null) put("metaTitle", r.metaTitle)
+                    if (r.metaAuthor != null) put("metaAuthor", r.metaAuthor)
+                    if (r.metaDescription != null) put("metaDescription", r.metaDescription)
+                    if (r.metaThumbnailUrl != null) put("metaThumbnailUrl", r.metaThumbnailUrl)
+                    if (r.metaSource != null) put("metaSource", r.metaSource)
                 }
             )
         }
@@ -105,7 +110,12 @@ object BackupCodec {
                         } ?: EndType.NEVER,
                         endDateIso = o.optString("endDateIso", "").ifBlank { null },
                         endAfterCount = if (o.has("endAfterCount")) o.optInt("endAfterCount") else null,
-                        remindEnabled = o.optBoolean("remindEnabled", true)
+                        remindEnabled = o.optBoolean("remindEnabled", true),
+                        metaTitle = o.optString("metaTitle", "").ifBlank { null },
+                        metaAuthor = o.optString("metaAuthor", "").ifBlank { null },
+                        metaDescription = o.optString("metaDescription", "").ifBlank { null },
+                        metaThumbnailUrl = OEmbedParser.sanitizeHttpsUrl(o.optString("metaThumbnailUrl", "")),
+                        metaSource = o.optString("metaSource", "").ifBlank { null }
                     )
                 )
             }

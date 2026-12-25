@@ -13,6 +13,7 @@ import com.reelreminder.app.data.RepeatUnit
 import com.reelreminder.app.data.ScheduleType
 import com.reelreminder.app.data.daySet
 import com.reelreminder.app.util.NextTriggerCalculator
+import com.reelreminder.app.util.OEmbedClient
 import com.reelreminder.app.util.ShortcodeParser
 import com.reelreminder.app.util.TimeUtils
 import java.time.Instant
@@ -394,6 +395,21 @@ class ScheduleViewModel(
                         isSaving = false,
                         saved = true,
                         needsExactAlarm = saved.remindEnabled && !scheduler.canScheduleExact()
+                    )
+                }
+
+                // Issue 37: Fetch optional preview metadata from official public oEmbed (never blocks save).
+                val urlForMeta = saved.url
+                val idForMeta = saved.id
+                viewModelScope.launch {
+                    val meta = OEmbedClient.fetch(urlForMeta) ?: return@launch
+                    repository.updateMetadata(
+                        id = idForMeta,
+                        title = meta.title,
+                        author = meta.author,
+                        description = meta.description,
+                        thumbnailUrl = meta.thumbnailUrl,
+                        source = meta.source
                     )
                 }
             } catch (throwable: Throwable) {

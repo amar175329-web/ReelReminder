@@ -114,10 +114,15 @@ fun ReelPoster(
             .border(1.dp, Color(0x59FFFFFF), shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
-        // Owner-picked cover image (Coil, local app storage) with gradient fallback
-        if (!reel.coverUri.isNullOrBlank()) {
+        // Owner-picked cover image (local storage), else official oEmbed thumbnail URL, else gradient fallback
+        val coverModel: Any? = when {
+            !reel.coverUri.isNullOrBlank() -> File(reel.coverUri)
+            !reel.metaThumbnailUrl.isNullOrBlank() && reel.metaThumbnailUrl.startsWith("https://") -> reel.metaThumbnailUrl
+            else -> null
+        }
+        if (coverModel != null) {
             AsyncImage(
-                model = File(reel.coverUri),
+                model = coverModel,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

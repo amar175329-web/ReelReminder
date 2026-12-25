@@ -54,6 +54,26 @@ interface ReelDao {
     @Query("UPDATE reels SET nextTriggerAt = :nextTriggerAt WHERE id = :id")
     suspend fun updateNextTrigger(id: Long, nextTriggerAt: Long)
 
+    @Query(
+        """
+        UPDATE reels
+        SET metaTitle = :title,
+            metaAuthor = :author,
+            metaDescription = :description,
+            metaThumbnailUrl = :thumbnailUrl,
+            metaSource = :source
+        WHERE id = :id
+        """
+    )
+    suspend fun updateMetadata(
+        id: Long,
+        title: String?,
+        author: String?,
+        description: String?,
+        thumbnailUrl: String?,
+        source: String?
+    )
+
     @Query("UPDATE reels SET categoryId = :newCategoryId WHERE categoryId = :oldCategoryId")
     suspend fun reassignCategory(oldCategoryId: Long, newCategoryId: Long)
 

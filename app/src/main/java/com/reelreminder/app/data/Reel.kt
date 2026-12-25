@@ -57,7 +57,13 @@ data class Reel(
     /** Optional app-internal file path for owner-picked cover image (Issue 12). */
     val coverUri: String? = null,
     /** Issue 36: When false, reel is saved to collection with NO alarm scheduled. */
-    val remindEnabled: Boolean = true
+    val remindEnabled: Boolean = true,
+    /** Issue 37: Optional metadata fetched from official public oEmbed APIs only. */
+    val metaTitle: String? = null,
+    val metaAuthor: String? = null,
+    val metaDescription: String? = null,
+    val metaThumbnailUrl: String? = null,
+    val metaSource: String? = null
 )
 
 fun Reel.daySet(): Set<Int> =
