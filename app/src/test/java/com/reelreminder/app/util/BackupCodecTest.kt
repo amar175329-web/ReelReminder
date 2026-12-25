@@ -92,4 +92,133 @@ class BackupCodecTest {
         assertEquals(RepeatUnit.DAYS, r.repeatUnit)
         assertEquals(EndType.NEVER, r.endType)
     }
+
+    @Test
+    fun importsV61ExportJsonFormatIntoV62WithSafeDefaults() {
+        // Exact JSON shape emitted by v6.1 BackupCodec.encode() (commit 455e3c5):
+        // omits v6.2 fields (createdAt, firedCount, remindEnabled, metaTitle/Author/Description/ThumbnailUrl/Source).
+        val v61Json = """
+            {
+              "version": 1,
+              "categories": [
+                {
+                  "id": 1,
+                  "name": "Morning",
+                  "gradientStart": "#0891b2",
+                  "gradientEnd": "#155e75",
+                  "isDefault": true
+                },
+                {
+                  "id": 5,
+                  "name": "Cooking",
+                  "gradientStart": "#0d9488",
+                  "gradientEnd": "#134e4a",
+                  "isDefault": false
+                }
+              ],
+              "reels": [
+                {
+                  "url": "https://www.instagram.com/reel/AbCdE12345/?igsh=tracking123",
+                  "note": "Quick pasta",
+                  "categoryId": 5,
+                  "scheduleType": "DAILY",
+                  "time": "08:30",
+                  "daysOfWeek": "",
+                  "nextTriggerAt": 1796000000000,
+                  "done": false,
+                  "paused": false,
+                  "repeatInterval": 1,
+                  "repeatUnit": "DAYS",
+                  "endType": "NEVER"
+                },
+                {
+                  "url": "https://www.instagram.com/reel/XyZ9876543/",
+                  "note": "Yearly recap",
+                  "categoryId": 1,
+                  "scheduleType": "CUSTOM",
+                  "time": "20:00",
+                  "daysOfWeek": "",
+                  "nextTriggerAt": 1796086400000,
+                  "done": false,
+                  "paused": true,
+                  "repeatInterval": 5,
+                  "repeatUnit": "YEARS",
+                  "endType": "AFTER_COUNT",
+                  "endDateIso": "2036-01-01",
+                  "endAfterCount": 4
+                },
+                {
+                  "url": "",
+                  "note": "No link reminder",
+                  "categoryId": 1,
+                  "scheduleType": "ONCE",
+                  "time": "09:15",
+                  "daysOfWeek": "",
+                  "nextTriggerAt": 1796090000000,
+                  "done": true,
+                  "paused": false,
+                  "repeatInterval": 1,
+                  "repeatUnit": "DAYS",
+                  "endType": "ON_DATE",
+                  "endDateIso": "2027-01-01",
+                  "endAfterCount": null
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = BackupCodec.decode(v61Json)
+        assertNotNull(decoded)
+        assertEquals(2, decoded!!.categories.size)
+        assertEquals("Morning", decoded.categories[0].name)
+        assertEquals(5L, decoded.categories[1].id)
+        assertEquals("Cooking", decoded.categories[1].name)
+
+        assertEquals(3, decoded.reels.size)
+
+        // Tracking params stripped & v6.2 fields defaulted safely
+        val pasta = decoded.reels[0]
+        assertEquals("https://www.instagram.com/reel/AbCdE12345/", pasta.url)
+        assertEquals("Quick pasta", pasta.note)
+        assertEquals(5L, pasta.categoryId)
+        assertEquals(ScheduleType.DAILY, pasta.scheduleType)
+        assertEquals("08:30", pasta.time)
+        assertTrue(pasta.remindEnabled)
+        assertEquals(0, pasta.firedCount)
+        assertTrue(pasta.createdAt > 0L)
+        assertNull(pasta.metaTitle)
+        assertNull(pasta.metaAuthor)
+        assertNull(pasta.metaDescription)
+        assertNull(pasta.metaThumbnailUrl)
+        assertNull(pasta.metaSource)
+        assertNull(pasta.endAfterCount)
+
+        // Custom 5-year reel preserves repeat/end/paused fields
+        val yearly = decoded.reels[1]
+        assertEquals("https://www.instagram.com/reel/XyZ9876543/", yearly.url)
+        assertTrue(yearly.paused)
+        assertEquals(5, yearly.repeatInterval)
+        assertEquals(RepeatUnit.YEARS, yearly.repeatUnit)
+        assertEquals(EndType.AFTER_COUNT, yearly.endType)
+        assertEquals("2036-01-01", yearly.endDateIso)
+        assertEquals(4, yearly.endAfterCount)
+
+        // Empty-link reel is preserved; explicit JSON null endAfterCount stays null
+        val noLink = decoded.reels[2]
+        assertEquals("", noLink.url)
+        assertTrue(noLink.done)
+        assertEquals(EndType.ON_DATE, noLink.endType)
+        assertEquals("2027-01-01", noLink.endDateIso)
+        assertNull(noLink.endAfterCount)
+
+        // Re-importing the same v6.1 JSON against already-imported reels skips URL duplicates
+        // while keeping empty-link reels distinct.
+        val firstPass = DuplicateDetector.filterNonDuplicates(decoded.reels, emptyList())
+        assertEquals(3, firstPass.uniqueReels.size)
+        assertEquals(0, firstPass.skippedCount)
+
+        val secondPass = DuplicateDetector.filterNonDuplicates(decoded.reels, firstPass.uniqueReels)
+        assertEquals(1, secondPass.uniqueReels.size) // empty-link reel has no canonical URL key
+        assertEquals(2, secondPass.skippedCount)
+    }
 }

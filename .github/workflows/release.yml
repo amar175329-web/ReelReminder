@@ -1,0 +1,103 @@
+name: Signed Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Signed APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check if release already exists
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; skipping overwrite to preserve verified checksums."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle cache
+        if: steps.check.outputs.skip != 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK (API 36)
+        if: steps.check.outputs.skip != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
+
+      - name: Decode release keystore to runner temp
+        if: steps.check.outputs.skip != 'true'
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "Missing RELEASE_KEYSTORE_BASE64 secret." >&2
+            exit 1
+          fi
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/reelreminder-release.jks"
+          chmod 600 "$RUNNER_TEMP/reelreminder-release.jks"
+
+      - name: Run unit tests, lintRelease, and signed assembleRelease
+        if: steps.check.outputs.skip != 'true'
+        env:
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/reelreminder-release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew tools/aapt2/aapt2
+          ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
+
+      - name: Verify APK signature and generate SHA256SUMS.txt
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > SHA256SUMS.txt)
+          cat app/build/outputs/apk/release/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: steps.check.outputs.skip != 'true' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          PRERELEASE_FLAG=""
+          case "$TAG" in
+            *-rc*|*-alpha*|*-beta*|*-phase*) PRERELEASE_FLAG="--prerelease" ;;
+          esac
+          gh release create "$TAG" \
+            app/build/outputs/apk/release/app-release.apk \
+            app/build/outputs/apk/release/SHA256SUMS.txt \
+            --title "ReelReminder $TAG" \
+            --notes "Release-signed APK for $TAG. Verify SHA-256 against SHA256SUMS.txt." \
+            $PRERELEASE_FLAG
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/reelreminder-release.jks"

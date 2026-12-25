@@ -1,5 +1,6 @@
 package com.reelreminder.app.ui.settings
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,11 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reelreminder.app.BuildConfig
+import com.reelreminder.app.CrashLogActivity
 import com.reelreminder.app.ui.theme.DarkB2
 import com.reelreminder.app.ui.theme.DarkInk
 import com.reelreminder.app.ui.theme.LightInk
@@ -61,6 +64,7 @@ fun SettingsDialog(
     onDismiss: () -> Unit
 ) {
     val isDark = LocalAppDarkTheme.current
+    val context = LocalContext.current
     val accentInk = if (isDark) MaterialTheme.colorScheme.primary else TealDark
     var versionTaps by remember { mutableIntStateOf(0) }
 
@@ -234,6 +238,14 @@ fun SettingsDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Create reel without link", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(Intent(context, CrashLogActivity::class.java))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("View last crash log", color = MaterialTheme.colorScheme.onSurface)
                     }
                     Text(
                         text = "Last shared (diagnostics)",

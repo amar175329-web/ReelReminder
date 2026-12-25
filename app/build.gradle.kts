@@ -27,10 +27,41 @@ android {
         }
     }
 
+    val releaseStorePath = System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    val releaseStorePass = System.getenv("RELEASE_STORE_PASSWORD_FILE")
+        ?.takeIf { it.isNotBlank() }
+        ?.let { file(it).takeIf { f -> f.isFile }?.readText()?.trimEnd('\r', '\n') }
+        ?: System.getenv("RELEASE_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    val releaseKeyPass = System.getenv("RELEASE_KEY_PASSWORD_FILE")
+        ?.takeIf { it.isNotBlank() }
+        ?.let { file(it).takeIf { f -> f.isFile }?.readText()?.trimEnd('\r', '\n') }
+        ?: System.getenv("RELEASE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+        ?: releaseStorePass
+    val hasReleaseSigning = releaseStorePath != null &&
+        file(releaseStorePath).isFile &&
+        !releaseStorePass.isNullOrEmpty() &&
+        releaseKeyAlias != null &&
+        !releaseKeyPass.isNullOrEmpty()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStorePath!!)
+                storePassword = releaseStorePass
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

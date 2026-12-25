@@ -133,7 +133,11 @@ object BackupCodec {
                             it.name == o.optString("endType")
                         } ?: EndType.NEVER,
                         endDateIso = o.optString("endDateIso", "").ifBlank { null },
-                        endAfterCount = if (o.has("endAfterCount")) o.optInt("endAfterCount").coerceAtLeast(1) else null,
+                        endAfterCount = if (o.has("endAfterCount") && !o.isNull("endAfterCount")) {
+                            o.optInt("endAfterCount").coerceAtLeast(1)
+                        } else {
+                            null
+                        },
                         firedCount = o.optInt("firedCount", 0).coerceAtLeast(0),
                         remindEnabled = o.optBoolean("remindEnabled", true),
                         metaTitle = o.optString("metaTitle", "").ifBlank { null },

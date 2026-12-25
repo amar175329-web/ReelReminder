@@ -1,7 +1,6 @@
 package com.reelreminder.app.ui.player
 
 import android.annotation.SuppressLint
-import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -48,16 +47,10 @@ import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LightMute
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.TealDark
+import com.reelreminder.app.util.EmbedWebViewPolicy
 import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.LinkPlatform
 import com.reelreminder.app.util.ShortcodeParser
-
-private val ALLOWED_EMBED_HOSTS = setOf(
-    "instagram.com",
-    "www.instagram.com",
-    "static.cdninstagram.com",
-    "scontent.cdninstagram.com"
-)
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -170,12 +163,7 @@ fun PlayerScreen(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.useWideViewPort = true
-                            settings.loadWithOverviewMode = true
-                            settings.allowFileAccess = false
-                            settings.allowContentAccess = false
+                            EmbedWebViewPolicy.applyHardenedSettings(settings)
                             isVerticalScrollBarEnabled = false
                             isHorizontalScrollBarEnabled = false
                             webViewClient = object : WebViewClient() {
@@ -183,15 +171,16 @@ fun PlayerScreen(
                                     view: WebView?,
                                     request: WebResourceRequest?
                                 ): Boolean {
-                                    val url = request?.url ?: return true
-                                    return !isAllowedEmbedUri(url)
+                                    return !EmbedWebViewPolicy.isAllowedNavigationUrl(request?.url?.toString())
                                 }
                             }
-                            loadUrl(embedUrl)
+                            if (EmbedWebViewPolicy.isAllowedInitialEmbedUrl(embedUrl)) {
+                                loadUrl(embedUrl)
+                            }
                         }
                     },
                     update = { webView ->
-                        if (webView.url != embedUrl) {
+                        if (webView.url != embedUrl && EmbedWebViewPolicy.isAllowedInitialEmbedUrl(embedUrl)) {
                             webView.loadUrl(embedUrl)
                         }
                     },
@@ -218,10 +207,4 @@ fun PlayerScreen(
             }
         }
     }
-}
-
-private fun isAllowedEmbedUri(uri: Uri): Boolean {
-    if (uri.scheme?.lowercase() != "https") return false
-    val host = uri.host?.lowercase() ?: return false
-    return host in ALLOWED_EMBED_HOSTS || host.endsWith(".cdninstagram.com") || host.endsWith(".fbcdn.net")
 }
