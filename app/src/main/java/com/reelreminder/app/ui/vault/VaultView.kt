@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -82,6 +85,8 @@ import com.reelreminder.app.ui.theme.TealPrimary
 import com.reelreminder.app.ui.theme.parseColorPair
 import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.LinkPlatform
+import com.reelreminder.app.util.VaultFilter
+import com.reelreminder.app.util.VaultStatusFilter
 import java.io.File
 
 private val ErrorInk = Color(0xFFC62828)
@@ -135,6 +140,12 @@ fun VaultView(
             reels = reels,
             onSelectCategory = onSelectCategory,
             onOpenNewCategory = { showNewCategoryDialog = true },
+            onPlayReel = onPlayReel,
+            onPreviewReel = onPreviewReel,
+            onToggleDone = onToggleDone,
+            onTogglePause = onTogglePause,
+            onDeleteReel = onDeleteReel,
+            onEditReel = onEditReel,
             modifier = modifier
         )
     }
@@ -278,17 +289,36 @@ fun VaultView(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VaultCollectionsList(
     categories: List<Category>,
     reels: List<Reel>,
     onSelectCategory: (Category) -> Unit,
     onOpenNewCategory: () -> Unit,
+    onPlayReel: (Reel) -> Unit,
+    onPreviewReel: (Reel) -> Unit,
+    onToggleDone: (Reel) -> Unit,
+    onTogglePause: (Reel) -> Unit,
+    onDeleteReel: (Reel) -> Unit,
+    onEditReel: (Reel) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalAppDarkTheme.current
     val inkColor = if (isDark) DarkInk else LightInk
     val muteColor = if (isDark) DarkMute else LightMute
+    val categoryMap = remember(categories) { categories.associateBy { it.id } }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf(VaultStatusFilter.ALL) }
+    var platformFilter by remember { mutableStateOf<LinkPlatform?>(null) }
+    val availablePlatforms = remember(reels) {
+        reels.map { LinkParser.detectPlatform(it.url) }.distinct()
+    }
+    val isFiltering = searchQuery.isNotBlank() || statusFilter != VaultStatusFilter.ALL || platformFilter != null
+    val filteredReels = remember(reels, searchQuery, statusFilter, platformFilter) {
+        if (isFiltering) VaultFilter.filter(reels, searchQuery, statusFilter, platformFilter) else emptyList()
+    }
 
     Column(
         modifier = modifier
@@ -315,39 +345,93 @@ private fun VaultCollectionsList(
             fontWeight = FontWeight.Medium
         )
 
-        Spacer(Modifier.height(18.dp))
-
-        categories.forEach { category ->
-            val catReels = reels.filter { it.categoryId == category.id }
-            val nextReel = catReels.filter { it.remindEnabled && !it.done && !it.paused && it.nextTriggerAt > 0L }
-                .minByOrNull { it.nextTriggerAt }
-
-            CategoryGlassRow(
-                category = category,
-                reels = catReels,
-                nextTime = nextReel?.time,
-                isDark = isDark,
-                onClick = { onSelectCategory(category) }
+        if (reels.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            VaultFilterControls(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                status = statusFilter,
+                onStatusChange = { statusFilter = it },
+                selectedPlatform = platformFilter,
+                availablePlatforms = availablePlatforms,
+                onPlatformChange = { platformFilter = it },
+                isDark = isDark
             )
-            Spacer(Modifier.height(12.dp))
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(if (isDark) DarkChip else LightChip)
-                .border(2.dp, if (isDark) DarkEdge else LightEdge, RoundedCornerShape(28.dp))
-                .clickable(role = Role.Button, onClick = onOpenNewCategory)
-                .padding(vertical = 18.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stringResource(R.string.new_collection),
-                color = muteColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+        Spacer(Modifier.height(16.dp))
+
+        if (isFiltering) {
+            if (filteredReels.isEmpty()) {
+                EmptyFilterState(
+                    isDark = isDark,
+                    onClear = {
+                        searchQuery = ""
+                        statusFilter = VaultStatusFilter.ALL
+                        platformFilter = null
+                    }
+                )
+            } else {
+                Text(
+                    text = "${filteredReels.size} matching ${if (filteredReels.size == 1) "item" else "items"}",
+                    color = muteColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    filteredReels.forEach { reel ->
+                        val cat = categoryMap[reel.categoryId] ?: categories.firstOrNull()
+                        if (cat != null) {
+                            LightCollectionItemCard(
+                                reel = reel,
+                                category = cat,
+                                isDark = isDark,
+                                showCollectionBadge = true,
+                                onPlay = { onPlayReel(reel) },
+                                onPreview = { onPreviewReel(reel) },
+                                onToggleDone = { onToggleDone(reel) },
+                                onTogglePause = { onTogglePause(reel) },
+                                onDelete = { onDeleteReel(reel) },
+                                onEdit = { onEditReel(reel) }
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            categories.forEach { category ->
+                val catReels = reels.filter { it.categoryId == category.id }
+                val nextReel = catReels.filter { it.remindEnabled && !it.done && !it.paused && it.nextTriggerAt > 0L }
+                    .minByOrNull { it.nextTriggerAt }
+
+                CategoryGlassRow(
+                    category = category,
+                    reels = catReels,
+                    nextTime = nextReel?.time,
+                    isDark = isDark,
+                    onClick = { onSelectCategory(category) }
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(if (isDark) DarkChip else LightChip)
+                    .border(2.dp, if (isDark) DarkEdge else LightEdge, RoundedCornerShape(28.dp))
+                    .clickable(role = Role.Button, onClick = onOpenNewCategory)
+                    .padding(vertical = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.new_collection),
+                    color = muteColor,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
@@ -480,6 +564,15 @@ private fun CategoryDetailView(
     val muteColor = if (isDark) DarkMute else LightMute
     val completedCount = remember(reels) { reels.count { it.done } }
     var colMenuOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember(category.id) { mutableStateOf("") }
+    var statusFilter by remember(category.id) { mutableStateOf(VaultStatusFilter.ALL) }
+    var platformFilter by remember(category.id) { mutableStateOf<LinkPlatform?>(null) }
+    val availablePlatforms = remember(reels) {
+        reels.map { LinkParser.detectPlatform(it.url) }.distinct()
+    }
+    val filteredReels = remember(reels, searchQuery, statusFilter, platformFilter) {
+        VaultFilter.filter(reels, searchQuery, statusFilter, platformFilter)
+    }
 
     Column(
         modifier = modifier
@@ -572,7 +665,21 @@ private fun CategoryDetailView(
             fontWeight = FontWeight.Medium
         )
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
+
+        if (reels.isNotEmpty()) {
+            VaultFilterControls(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                status = statusFilter,
+                onStatusChange = { statusFilter = it },
+                selectedPlatform = platformFilter,
+                availablePlatforms = availablePlatforms,
+                onPlatformChange = { platformFilter = it },
+                isDark = isDark
+            )
+            Spacer(Modifier.height(14.dp))
+        }
 
         if (reels.isEmpty()) {
             Box(
@@ -598,9 +705,18 @@ private fun CategoryDetailView(
                     )
                 }
             }
+        } else if (filteredReels.isEmpty()) {
+            EmptyFilterState(
+                isDark = isDark,
+                onClear = {
+                    searchQuery = ""
+                    statusFilter = VaultStatusFilter.ALL
+                    platformFilter = null
+                }
+            )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                reels.forEach { reel ->
+                filteredReels.forEach { reel ->
                     LightCollectionItemCard(
                         reel = reel,
                         category = category,
@@ -624,6 +740,7 @@ private fun LightCollectionItemCard(
     reel: Reel,
     category: Category,
     isDark: Boolean,
+    showCollectionBadge: Boolean = false,
     onPlay: () -> Unit,
     onPreview: () -> Unit,
     onToggleDone: () -> Unit,
@@ -719,6 +836,21 @@ private fun LightCollectionItemCard(
                             fontWeight = FontWeight.Bold,
                             color = if (isDark) TealPrimary else TealDark
                         )
+                    }
+                    if (showCollectionBadge) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(chipBg)
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = category.name,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = inkColor
+                            )
+                        }
                     }
                     Box(
                         modifier = Modifier
@@ -848,6 +980,136 @@ private fun LightCollectionItemCard(
                         }
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VaultFilterControls(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    status: VaultStatusFilter,
+    onStatusChange: (VaultStatusFilter) -> Unit,
+    selectedPlatform: LinkPlatform?,
+    availablePlatforms: List<LinkPlatform>,
+    onPlatformChange: (LinkPlatform?) -> Unit,
+    isDark: Boolean
+) {
+    val inkColor = if (isDark) DarkInk else LightInk
+    val muteColor = if (isDark) DarkMute else LightMute
+    val chipBg = if (isDark) DarkChip else Color.White
+    val edgeColor = if (isDark) DarkEdge else LightCardOutline
+    val activeBg = TealDark
+    val accentInk = if (isDark) TealPrimary else TealDark
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = { Text("Search notes, titles, or creators", fontSize = 13.sp, color = muteColor) },
+            leadingIcon = {
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = accentInk, modifier = Modifier.size(18.dp))
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Clear search", tint = muteColor, modifier = Modifier.size(18.dp))
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(18.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = if (isDark) DarkB2 else Color.White,
+                unfocusedContainerColor = if (isDark) DarkB2 else Color.White,
+                focusedBorderColor = accentInk,
+                unfocusedBorderColor = edgeColor,
+                focusedTextColor = inkColor,
+                unfocusedTextColor = inkColor
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            VaultStatusFilter.entries.forEach { option ->
+                val selected = status == option
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (selected) activeBg else chipBg)
+                        .border(1.dp, if (selected) activeBg else edgeColor, CircleShape)
+                        .clickable { onStatusChange(option) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = option.label,
+                        color = if (selected) Color.White else inkColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            if (availablePlatforms.size > 1) {
+                availablePlatforms.forEach { plat ->
+                    val selected = selectedPlatform == plat
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) inkColor else chipBg)
+                            .border(1.dp, if (selected) inkColor else edgeColor, CircleShape)
+                            .clickable { onPlatformChange(if (selected) null else plat) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = plat.label,
+                            color = if (selected) (if (isDark) DarkB2 else Color.White) else muteColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyFilterState(
+    isDark: Boolean,
+    onClear: () -> Unit
+) {
+    val inkColor = if (isDark) DarkInk else LightInk
+    val muteColor = if (isDark) DarkMute else LightMute
+    val accentInk = if (isDark) TealPrimary else TealDark
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glass(shape = RoundedCornerShape(24.dp), isDark = isDark)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "No matching items",
+                color = inkColor,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Try another keyword or clear your filters.",
+                color = muteColor,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onClear) {
+                Text("Clear filters", color = accentInk, fontWeight = FontWeight.Bold)
             }
         }
     }
