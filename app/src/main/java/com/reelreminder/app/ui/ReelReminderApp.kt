@@ -354,8 +354,12 @@ fun ReelReminderApp(
                     selectedCategory = selectedCategory,
                     onSelectCategory = viewModel::selectCategory,
                     onAddCategory = viewModel::addCategory,
+                    onRenameCategory = viewModel::renameCategory,
+                    onDeleteCategory = viewModel::deleteCategory,
                     onPlayReel = onPlayReel,
                     onPreviewReel = onPreviewReel,
+                    onToggleDone = viewModel::toggleDone,
+                    onTogglePause = viewModel::togglePause,
                     onDeleteReel = onDeleteWithUndo,
                     onEditReel = { reel ->
                         editingId = reel.id

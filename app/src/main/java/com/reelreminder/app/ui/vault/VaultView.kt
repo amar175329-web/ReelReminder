@@ -1,13 +1,13 @@
 package com.reelreminder.app.ui.vault
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,11 +24,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,30 +51,39 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.reelreminder.app.R
 import com.reelreminder.app.data.Category
 import com.reelreminder.app.data.Reel
-import com.reelreminder.app.ui.components.ReelPoster
+import com.reelreminder.app.ui.components.formatPosterRepeat
 import com.reelreminder.app.ui.components.formatPosterTime
 import com.reelreminder.app.ui.components.glass
+import com.reelreminder.app.ui.theme.DarkB2
 import com.reelreminder.app.ui.theme.DarkChip
 import com.reelreminder.app.ui.theme.DarkEdge
-import com.reelreminder.app.ui.theme.DarkGlass
 import com.reelreminder.app.ui.theme.DarkInk
 import com.reelreminder.app.ui.theme.DarkMute
 import com.reelreminder.app.ui.theme.LightChip
 import com.reelreminder.app.ui.theme.LightEdge
-import com.reelreminder.app.ui.theme.LightGlass
 import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LightMute
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
-import com.reelreminder.app.ui.theme.TealPrimary
+import com.reelreminder.app.ui.theme.TealDark
 import com.reelreminder.app.ui.theme.parseColorPair
+import com.reelreminder.app.util.LinkParser
+import com.reelreminder.app.util.LinkPlatform
+import java.io.File
+
+private val ErrorInk = Color(0xFFC62828)
+private val LightCardOutline = Color(0xFFCFE3E1)
 
 @Composable
 fun VaultView(
@@ -76,21 +92,36 @@ fun VaultView(
     selectedCategory: Category?,
     onSelectCategory: (Category?) -> Unit,
     onAddCategory: (String) -> Unit,
+    onRenameCategory: (Category, String) -> Unit = { _, _ -> },
+    onDeleteCategory: (Category, Long?) -> Unit = { _, _ -> },
     onPlayReel: (Reel) -> Unit,
     onPreviewReel: (Reel) -> Unit = {},
+    onToggleDone: (Reel) -> Unit = {},
+    onTogglePause: (Reel) -> Unit = {},
     onDeleteReel: (Reel) -> Unit,
     onEditReel: (Reel) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalAppDarkTheme.current
+    val dialogBg = if (isDark) DarkB2 else Color.White
+    val inkColor = if (isDark) DarkInk else LightInk
+
     var showNewCategoryDialog by remember { mutableStateOf(false) }
+    var renamingCategory by remember { mutableStateOf<Category?>(null) }
+    var deletingCategory by remember { mutableStateOf<Category?>(null) }
 
     if (selectedCategory != null) {
         CategoryDetailView(
             category = selectedCategory,
             reels = reels.filter { it.categoryId == selectedCategory.id },
+            canDeleteCollection = categories.size > 1,
             onBack = { onSelectCategory(null) },
+            onRenameCollection = { renamingCategory = selectedCategory },
+            onDeleteCollection = { deletingCategory = selectedCategory },
             onPlayReel = onPlayReel,
             onPreviewReel = onPreviewReel,
+            onToggleDone = onToggleDone,
+            onTogglePause = onTogglePause,
             onDeleteReel = onDeleteReel,
             onEditReel = onEditReel,
             modifier = modifier
@@ -109,6 +140,9 @@ fun VaultView(
         var nameInput by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showNewCategoryDialog = false },
+            containerColor = dialogBg,
+            titleContentColor = inkColor,
+            textContentColor = inkColor,
             title = {
                 Text(
                     text = stringResource(R.string.new_collection),
@@ -133,14 +167,108 @@ fun VaultView(
                             showNewCategoryDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = TealDark,
+                        contentColor = Color.White
+                    )
                 ) {
                     Text(stringResource(R.string.ok))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNewCategoryDialog = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(R.string.cancel), color = TealDark)
+                }
+            }
+        )
+    }
+
+    renamingCategory?.let { target ->
+        var nameInput by remember(target.id) { mutableStateOf(target.name) }
+        AlertDialog(
+            onDismissRequest = { renamingCategory = null },
+            containerColor = dialogBg,
+            titleContentColor = inkColor,
+            textContentColor = inkColor,
+            title = { Text("Rename collection", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = nameInput.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onRenameCategory(target, trimmed)
+                            renamingCategory = null
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = TealDark,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingCategory = null }) {
+                    Text(stringResource(R.string.cancel), color = TealDark)
+                }
+            }
+        )
+    }
+
+    deletingCategory?.let { target ->
+        val other = categories.firstOrNull { it.id != target.id }
+        val itemCount = reels.count { it.categoryId == target.id }
+        AlertDialog(
+            onDismissRequest = { deletingCategory = null },
+            containerColor = dialogBg,
+            titleContentColor = inkColor,
+            textContentColor = inkColor,
+            title = { Text("Delete \"${target.name}\"?", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (itemCount == 0) {
+                            "This collection is empty."
+                        } else {
+                            "This collection has $itemCount saved item(s). Choose what to do with them."
+                        }
+                    )
+                    if (itemCount > 0 && other != null) {
+                        OutlinedButton(
+                            onClick = {
+                                onDeleteCategory(target, other.id)
+                                deletingCategory = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Move items to ${other.name}", color = TealDark, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteCategory(target, null)
+                        deletingCategory = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = ErrorInk)
+                ) {
+                    Text(if (itemCount == 0) "Delete" else "Delete items too", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingCategory = null }) {
+                    Text(stringResource(R.string.cancel), color = TealDark)
                 }
             }
         )
@@ -166,7 +294,7 @@ private fun VaultCollectionsList(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 16.dp)
-            .padding(bottom = 160.dp)
+            .padding(bottom = 196.dp)
     ) {
         Text(
             text = stringResource(R.string.tab_vault),
@@ -186,15 +314,14 @@ private fun VaultCollectionsList(
 
         Spacer(Modifier.height(18.dp))
 
-        // Category rows
         categories.forEach { category ->
             val catReels = reels.filter { it.categoryId == category.id }
-            val nextReel = catReels.filter { !it.done && it.nextTriggerAt > 0L }
+            val nextReel = catReels.filter { it.remindEnabled && !it.done && !it.paused && it.nextTriggerAt > 0L }
                 .minByOrNull { it.nextTriggerAt }
 
             CategoryGlassRow(
                 category = category,
-                reelsCount = catReels.size,
+                reels = catReels,
                 nextTime = nextReel?.time,
                 isDark = isDark,
                 onClick = { onSelectCategory(category) }
@@ -202,14 +329,13 @@ private fun VaultCollectionsList(
             Spacer(Modifier.height(12.dp))
         }
 
-        // Dashed "+ New collection" button
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
                 .background(if (isDark) DarkChip else LightChip)
                 .border(2.dp, if (isDark) DarkEdge else LightEdge, RoundedCornerShape(28.dp))
-                .clickable(onClick = onOpenNewCategory)
+                .clickable(role = Role.Button, onClick = onOpenNewCategory)
                 .padding(vertical = 18.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -226,7 +352,7 @@ private fun VaultCollectionsList(
 @Composable
 private fun CategoryGlassRow(
     category: Category,
-    reelsCount: Int,
+    reels: List<Reel>,
     nextTime: String?,
     isDark: Boolean,
     onClick: () -> Unit
@@ -241,23 +367,21 @@ private fun CategoryGlassRow(
         modifier = Modifier
             .fillMaxWidth()
             .glass(shape = RoundedCornerShape(28.dp), isDark = isDark)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(14.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Fan of 3 mini posters
             FanOfPosters(
                 gradientColors = gradientColors,
-                modifier = Modifier
-                    .size(width = 70.dp, height = 76.dp)
+                thumbs = reels.take(3).mapNotNull { coverModelFor(it) },
+                modifier = Modifier.size(width = 70.dp, height = 76.dp)
             )
 
             Spacer(Modifier.width(16.dp))
 
-            // Category Name + Count
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = category.name,
@@ -267,7 +391,7 @@ private fun CategoryGlassRow(
                     letterSpacing = (-0.02).sp
                 )
                 Spacer(Modifier.height(3.dp))
-                val countText = if (reelsCount == 1) "1 reel" else "$reelsCount reels"
+                val countText = if (reels.size == 1) "1 saved item" else "${reels.size} saved items"
                 val nextText = if (nextTime != null) ", next at ${formatPosterTime(nextTime)}" else ""
                 Text(
                     text = countText + nextText,
@@ -290,49 +414,60 @@ private fun CategoryGlassRow(
 @Composable
 private fun FanOfPosters(
     gradientColors: List<Color>,
+    thumbs: List<Any>,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        // Poster 1 (-14deg, offset left)
-        Box(
-            modifier = Modifier
-                .size(46.dp, 62.dp)
-                .rotate(-14f)
-                .shadow(8.dp, shape)
-                .clip(shape)
-                .background(Brush.linearGradient(gradientColors))
-                .border(1.dp, Color(0x8CFFFFFF), shape)
-        )
-        // Poster 2 (+12deg, offset right)
-        Box(
-            modifier = Modifier
-                .size(46.dp, 62.dp)
-                .rotate(12f)
-                .shadow(8.dp, shape)
-                .clip(shape)
-                .background(Brush.linearGradient(gradientColors))
-                .border(1.dp, Color(0x8CFFFFFF), shape)
-        )
-        // Poster 3 (center straight)
-        Box(
-            modifier = Modifier
-                .size(46.dp, 62.dp)
-                .shadow(8.dp, shape)
-                .clip(shape)
-                .background(Brush.linearGradient(gradientColors))
-                .border(1.dp, Color(0x8CFFFFFF), shape)
-        )
+        MiniFanCard(gradientColors, thumbs.getOrNull(2), -14f, shape)
+        MiniFanCard(gradientColors, thumbs.getOrNull(1), 12f, shape)
+        MiniFanCard(gradientColors, thumbs.getOrNull(0), 0f, shape)
     }
 }
 
 @Composable
+private fun MiniFanCard(
+    gradientColors: List<Color>,
+    model: Any?,
+    rotation: Float,
+    shape: RoundedCornerShape
+) {
+    Box(
+        modifier = Modifier
+            .size(46.dp, 62.dp)
+            .rotate(rotation)
+            .shadow(6.dp, shape)
+            .clip(shape)
+            .background(Brush.linearGradient(gradientColors))
+            .border(1.dp, Color(0x8CFFFFFF), shape)
+    ) {
+        if (model != null) {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+/**
+ * Issue 39: Light collection screen with clean white glass cards showing a thumbnail
+ * plus title and 2-3 line description of what is inside each saved item.
+ */
+@Composable
 private fun CategoryDetailView(
     category: Category,
     reels: List<Reel>,
+    canDeleteCollection: Boolean,
     onBack: () -> Unit,
+    onRenameCollection: () -> Unit,
+    onDeleteCollection: () -> Unit,
     onPlayReel: (Reel) -> Unit,
-    onPreviewReel: (Reel) -> Unit = {},
+    onPreviewReel: (Reel) -> Unit,
+    onToggleDone: (Reel) -> Unit,
+    onTogglePause: (Reel) -> Unit,
     onDeleteReel: (Reel) -> Unit,
     onEditReel: (Reel) -> Unit,
     modifier: Modifier = Modifier
@@ -340,9 +475,8 @@ private fun CategoryDetailView(
     val isDark = LocalAppDarkTheme.current
     val inkColor = if (isDark) DarkInk else LightInk
     val muteColor = if (isDark) DarkMute else LightMute
-
-    val watchedCount = remember(reels) { reels.count { it.done } }
-    val reelCount = reels.size
+    val completedCount = remember(reels) { reels.count { it.done } }
+    var colMenuOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -351,37 +485,73 @@ private fun CategoryDetailView(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 16.dp)
-            .padding(bottom = 160.dp)
+            .padding(bottom = 196.dp)
     ) {
-        // Back Pill "‹ Vault"
-        Box(
-            modifier = Modifier
-                .glass(shape = CircleShape, isDark = isDark)
-                .clickable(onClick = onBack)
-                .padding(horizontal = 16.dp, vertical = 9.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Box(
+                modifier = Modifier
+                    .glass(shape = CircleShape, isDark = isDark)
+                    .clickable(role = Role.Button, onClick = onBack)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back to Vault",
-                    tint = inkColor,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = stringResource(R.string.tab_vault),
-                    color = inkColor,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back to Vault",
+                        tint = inkColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.tab_vault),
+                        color = inkColor,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Box {
+                IconButton(onClick = { colMenuOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreHoriz,
+                        contentDescription = "Collection options",
+                        tint = inkColor
+                    )
+                }
+                DropdownMenu(
+                    expanded = colMenuOpen,
+                    onDismissRequest = { colMenuOpen = false },
+                    containerColor = if (isDark) DarkB2 else Color.White
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Rename collection", color = inkColor) },
+                        onClick = {
+                            colMenuOpen = false
+                            onRenameCollection()
+                        }
+                    )
+                    if (canDeleteCollection) {
+                        DropdownMenuItem(
+                            text = { Text("Delete collection", color = ErrorInk) },
+                            onClick = {
+                                colMenuOpen = false
+                                onDeleteCollection()
+                            }
+                        )
+                    }
+                }
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
 
-        // Title & Stats
         Text(
             text = category.name,
             color = inkColor,
@@ -391,22 +561,22 @@ private fun CategoryDetailView(
             letterSpacing = (-0.03).sp
         )
         Spacer(Modifier.height(4.dp))
-        val reelsUnit = if (reelCount == 1) "reel" else "reels"
+        val itemsUnit = if (reels.size == 1) "item" else "items"
         Text(
-            text = "$reelCount $reelsUnit · $watchedCount watched today",
+            text = "${reels.size} $itemsUnit · $completedCount done",
             color = muteColor,
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
 
         if (reels.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glass(shape = RoundedCornerShape(28.dp), isDark = isDark)
-                    .padding(30.dp),
+                    .glass(shape = RoundedCornerShape(24.dp), isDark = isDark)
+                    .padding(28.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -418,7 +588,7 @@ private fun CategoryDetailView(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = stringResource(R.string.collection_empty_body, category.name),
+                        text = "Share a link from Instagram, YouTube, X, or Pinterest and pick ${category.name}.",
                         color = muteColor,
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center
@@ -426,58 +596,262 @@ private fun CategoryDetailView(
                 }
             }
         } else {
-            // 2-column staggered grid (second column 28dp lower!)
-            val leftColumn = reels.filterIndexed { index, _ -> index % 2 == 0 }
-            val rightColumn = reels.filterIndexed { index, _ -> index % 2 == 1 }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Column 1
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    leftColumn.forEach { reel ->
-                        ReelPoster(
-                            reel = reel,
-                            category = category,
-                            aspectRatio = 3f / 4f,
-                            headlineSize = 18.sp,
-                            playButtonSize = 46.dp,
-                            canDelete = true,
-                            onPlay = { onPlayReel(reel) },
-                            onPreview = { onPreviewReel(reel) },
-                            onDelete = { onDeleteReel(reel) },
-                            onClick = { onEditReel(reel) }
-                        )
-                    }
-                }
-
-                // Column 2 (staggered: top padding 28dp!)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(top = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    rightColumn.forEach { reel ->
-                        ReelPoster(
-                            reel = reel,
-                            category = category,
-                            aspectRatio = 3f / 4f,
-                            headlineSize = 18.sp,
-                            playButtonSize = 46.dp,
-                            canDelete = true,
-                            onPlay = { onPlayReel(reel) },
-                            onPreview = { onPreviewReel(reel) },
-                            onDelete = { onDeleteReel(reel) },
-                            onClick = { onEditReel(reel) }
-                        )
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                reels.forEach { reel ->
+                    LightCollectionItemCard(
+                        reel = reel,
+                        category = category,
+                        isDark = isDark,
+                        onPlay = { onPlayReel(reel) },
+                        onPreview = { onPreviewReel(reel) },
+                        onToggleDone = { onToggleDone(reel) },
+                        onTogglePause = { onTogglePause(reel) },
+                        onDelete = { onDeleteReel(reel) },
+                        onEdit = { onEditReel(reel) }
+                    )
                 }
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LightCollectionItemCard(
+    reel: Reel,
+    category: Category,
+    isDark: Boolean,
+    onPlay: () -> Unit,
+    onPreview: () -> Unit,
+    onToggleDone: () -> Unit,
+    onTogglePause: () -> Unit,
+    onDelete: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val cardBg = if (isDark) DarkB2 else Color.White
+    val borderColor = if (isDark) DarkEdge else LightCardOutline
+    val inkColor = if (isDark) DarkInk else LightInk
+    val muteColor = if (isDark) DarkMute else LightMute
+    val chipBg = if (isDark) DarkChip else Color(0xFFEDF6F5)
+    val gradientColors = remember(category) {
+        parseColorPair(category.gradientStart, category.gradientEnd)
+    }
+    val platform = remember(reel.url) { LinkParser.detectPlatform(reel.url) }
+    val thumbModel = remember(reel.coverUri, reel.metaThumbnailUrl) { coverModelFor(reel) }
+
+    val titleText = remember(reel.note, reel.metaTitle, platform) {
+        when {
+            reel.note.isNotBlank() -> reel.note.trim()
+            !reel.metaTitle.isNullOrBlank() -> reel.metaTitle.trim()
+            else -> "Saved ${platform.label.lowercase()} link"
+        }
+    }
+    val descriptionText = remember(reel.metaDescription, reel.note, reel.metaTitle, platform) {
+        when {
+            !reel.metaDescription.isNullOrBlank() -> reel.metaDescription.trim()
+            !reel.metaTitle.isNullOrBlank() && reel.note.isNotBlank() && reel.metaTitle != reel.note -> reel.metaTitle.trim()
+            else -> "Saved from ${platform.label}. Tap Play to open or tap this card to add a note or cover."
+        }
+    }
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x14082A29), spotColor = Color(0x14082A29))
+            .clip(RoundedCornerShape(22.dp))
+            .background(cardBg)
+            .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+            .clickable(onClick = onEdit)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            // Thumbnail (local cover -> official oEmbed thumbnail -> category gradient fallback)
+            Box(
+                modifier = Modifier
+                    .size(width = 86.dp, height = 112.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(gradientColors)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (thumbModel != null) {
+                    AsyncImage(
+                        model = thumbModel,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = platform.label.take(2).uppercase(),
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(chipBg)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = platform.label,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TealDark
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(chipBg)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        val schedLabel = if (!reel.remindEnabled) {
+                            "Saved only"
+                        } else if (reel.paused) {
+                            "Paused"
+                        } else {
+                            "${formatPosterTime(reel.time)} · ${formatPosterRepeat(reel)}"
+                        }
+                        Text(
+                            text = schedLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = muteColor
+                        )
+                    }
+                }
+
+                Text(
+                    text = titleText,
+                    color = inkColor,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Text(
+                    text = descriptionText,
+                    color = muteColor,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Action bar with 48dp accessible touch targets
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(TealDark)
+                        .clickable(role = Role.Button, onClick = onPlay),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = "Open link",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(if (reel.done) TealDark else chipBg)
+                        .clickable(role = Role.Checkbox, onClick = onToggleDone),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = if (reel.done) "Mark not watched" else "Mark watched",
+                        tint = if (reel.done) Color.White else muteColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreHoriz,
+                        contentDescription = "Item options",
+                        tint = inkColor
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    containerColor = cardBg
+                ) {
+                    if (platform == LinkPlatform.INSTAGRAM) {
+                        DropdownMenuItem(
+                            text = { Text("Preview here", color = inkColor) },
+                            onClick = {
+                                menuOpen = false
+                                onPreview()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Edit", color = inkColor) },
+                        onClick = {
+                            menuOpen = false
+                            onEdit()
+                        }
+                    )
+                    if (reel.remindEnabled) {
+                        DropdownMenuItem(
+                            text = { Text(if (reel.paused) "Resume reminder" else "Pause reminder", color = inkColor) },
+                            onClick = {
+                                menuOpen = false
+                                onTogglePause()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = ErrorInk) },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun coverModelFor(reel: Reel): Any? = when {
+    !reel.coverUri.isNullOrBlank() -> File(reel.coverUri)
+    !reel.metaThumbnailUrl.isNullOrBlank() && reel.metaThumbnailUrl.startsWith("https://") -> reel.metaThumbnailUrl
+    else -> null
 }
