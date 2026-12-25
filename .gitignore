@@ -1,6 +1,7 @@
 *.iml
 .gradle/
 /local.properties
+local.properties
 /.idea/
 .DS_Store
 /build/
@@ -12,3 +13,16 @@ app/build/
 *.apk
 *.aab
 .kotlin/
+.vercel/
+.vercel
+*.jks
+*.keystore
+*keystore*
+keystore.properties
+*.p12
+*.pk8
+*.pem
+*.key
+.env
+.env.*
+!.env.example
