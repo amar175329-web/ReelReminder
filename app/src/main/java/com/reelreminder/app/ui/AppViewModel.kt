@@ -13,8 +13,8 @@ import com.reelreminder.app.notifications.NotificationHelper
 import com.reelreminder.app.ui.components.AppTab
 import com.reelreminder.app.util.BackupCodec
 import com.reelreminder.app.util.CoverStorage
+import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.NextTriggerCalculator
-import com.reelreminder.app.util.ShortcodeParser
 import com.reelreminder.app.util.StreakCalculator
 import com.reelreminder.app.util.StreakStats
 import java.time.Instant
@@ -90,9 +90,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val clip = clipboard.primaryClip ?: return
         if (clip.itemCount == 0) return
         val text = clip.getItemAt(0)?.text?.toString() ?: return
-        val parsed = ShortcodeParser.extractFromText(text) ?: return
+        val parsed = LinkParser.extractFromText(text) ?: return
         val alreadySaved = reels.value.any { existing ->
-            ShortcodeParser.parse(existing.url)?.shortcode == parsed.shortcode
+            LinkParser.parse(existing.url)?.canonicalUrl == parsed.canonicalUrl
         }
         if (!alreadySaved && parsed.canonicalUrl != lastDismissedClipboardUrl && _pendingShareUrl.value == null) {
             _clipboardUrl.value = parsed.canonicalUrl

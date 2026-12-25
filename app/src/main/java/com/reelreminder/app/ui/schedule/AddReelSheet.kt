@@ -229,7 +229,7 @@ fun AddReelSheet(
                     OutlinedTextField(
                         value = state.url,
                         onValueChange = onUrlChange,
-                        placeholder = { Text("Instagram reel link", fontSize = 13.sp, color = muteColor) },
+                        placeholder = { Text("Paste link (Instagram, YouTube, X, Pinterest…)", fontSize = 13.sp, color = muteColor) },
                         singleLine = true,
                         isError = state.urlError != null,
                         keyboardOptions = KeyboardOptions(
@@ -249,9 +249,9 @@ fun AddReelSheet(
                     if (state.urlError != null) {
                         Text(
                             text = if (state.urlError == UrlError.EMPTY) {
-                                "Paste an Instagram reel link"
+                                "Paste a valid HTTPS link"
                             } else {
-                                "Only Instagram reel links work"
+                                "Only valid HTTPS links work (Instagram, YouTube, X, Pinterest, web)"
                             },
                             color = RedDot,
                             fontSize = 12.sp,

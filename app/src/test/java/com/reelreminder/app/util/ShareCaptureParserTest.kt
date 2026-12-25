@@ -35,13 +35,21 @@ class ShareCaptureParserTest {
     }
 
     @Test
-    fun rejectsNonInstagramLinks() {
-        val snap = ShareCaptureParser.parse(
+    fun acceptsYouTubeAndRejectsInsecureLinks() {
+        val yt = ShareCaptureParser.parse(
             rawText = "Watch https://youtu.be/dQw4w9WgXcQ",
             mimeType = "text/plain",
             extraKeys = listOf("android.intent.extra.TEXT")
         )
-        assertNull(snap.extractedUrl)
-        assertNull(snap.shortcode)
+        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", yt.extractedUrl)
+        assertEquals("dQw4w9WgXcQ", yt.shortcode)
+
+        val bad = ShareCaptureParser.parse(
+            rawText = "Bad http://insecure.example/video",
+            mimeType = "text/plain",
+            extraKeys = listOf("android.intent.extra.TEXT")
+        )
+        assertNull(bad.extractedUrl)
+        assertNull(bad.shortcode)
     }
 }

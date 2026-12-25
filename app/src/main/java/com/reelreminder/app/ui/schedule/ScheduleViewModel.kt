@@ -12,9 +12,9 @@ import com.reelreminder.app.data.ReelRepository
 import com.reelreminder.app.data.RepeatUnit
 import com.reelreminder.app.data.ScheduleType
 import com.reelreminder.app.data.daySet
+import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.NextTriggerCalculator
 import com.reelreminder.app.util.OEmbedClient
-import com.reelreminder.app.util.ShortcodeParser
 import com.reelreminder.app.util.TimeUtils
 import java.time.Instant
 import java.time.LocalDate
@@ -286,10 +286,10 @@ class ScheduleViewModel(
         if (current.loading || current.isSaving) return
 
         val trimmedUrl = current.url.trim()
-        val parsedReel = ShortcodeParser.parse(trimmedUrl)
+        val parsedLink = LinkParser.parse(trimmedUrl)
         val urlError = when {
             trimmedUrl.isEmpty() -> UrlError.EMPTY
-            parsedReel == null -> UrlError.INVALID
+            parsedLink == null -> UrlError.INVALID
             else -> null
         }
 
@@ -346,7 +346,7 @@ class ScheduleViewModel(
 
         saveJob = viewModelScope.launch {
             try {
-                val canonicalUrl = parsedReel?.canonicalUrl ?: trimmedUrl
+                val canonicalUrl = parsedLink?.canonicalUrl ?: trimmedUrl
                 val reel = Reel(
                     id = current.reelId ?: 0L,
                     url = canonicalUrl,

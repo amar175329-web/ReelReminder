@@ -16,14 +16,14 @@ object ShareCaptureParser {
         mimeType: String?,
         extraKeys: Collection<String>
     ): ShareDiagnosticSnapshot {
-        val parsed = ShortcodeParser.extractFromText(rawText)
+        val parsed = LinkParser.extractFromText(rawText)
         val sortedKeys = extraKeys.sorted()
         val hasStream = sortedKeys.any { it.contains("STREAM", ignoreCase = true) }
         return ShareDiagnosticSnapshot(
             mimeType = mimeType ?: "none",
             extraKeys = sortedKeys,
             extractedUrl = parsed?.canonicalUrl,
-            shortcode = parsed?.shortcode,
+            shortcode = parsed?.itemId,
             hasStreamExtra = hasStream
         )
     }

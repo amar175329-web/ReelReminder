@@ -17,7 +17,8 @@ import com.reelreminder.app.OpenReelTrampolineActivity
 import com.reelreminder.app.R
 import com.reelreminder.app.alarm.NotificationActionReceiver
 import com.reelreminder.app.data.Reel
-import com.reelreminder.app.util.UrlExtractor
+import com.reelreminder.app.util.LinkParser
+import com.reelreminder.app.util.LinkPlatform
 
 data class NotificationIntentSpec(
     val reelId: Long,
@@ -34,13 +35,22 @@ data class NotificationCopy(
  * Issue 27: Formats notification title and body without ever exposing the raw reel URL.
  */
 object NotificationContentFormatter {
-    fun format(note: String, collectionName: String?): NotificationCopy {
-        val title = note.trim().ifEmpty { "Time for your reel" }
+    fun format(
+        note: String,
+        collectionName: String?,
+        platformLabel: String = "Instagram"
+    ): NotificationCopy {
+        val title = note.trim().ifEmpty { "Time for your saved link" }
         val cleanCollection = collectionName?.trim().orEmpty()
-        val body = if (cleanCollection.isEmpty()) {
-            "Tap to open in Instagram"
+        val actionHint = if (platformLabel == "Link") {
+            "Tap to open link"
         } else {
-            "$cleanCollection · Tap to open in Instagram"
+            "Tap to open in $platformLabel"
+        }
+        val body = if (cleanCollection.isEmpty()) {
+            actionHint
+        } else {
+            "$cleanCollection · $actionHint"
         }
         return NotificationCopy(title = title, body = body)
     }
@@ -119,7 +129,8 @@ object NotificationHelper {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
 
-        val copy = NotificationContentFormatter.format(reel.note, collectionName)
+        val platform = LinkParser.detectPlatform(reel.url)
+        val copy = NotificationContentFormatter.format(reel.note, collectionName, platform.label)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_reel)

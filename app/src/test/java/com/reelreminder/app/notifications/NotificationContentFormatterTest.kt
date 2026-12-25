@@ -20,13 +20,21 @@ class NotificationContentFormatterTest {
     }
 
     @Test
-    fun fallsBackToTimeForYourReelWhenNoteBlank() {
+    fun fallsBackToTimeForYourSavedLinkWhenNoteBlank() {
         val copy = NotificationContentFormatter.format(
             note = "   ",
             collectionName = "Motivation"
         )
-        assertEquals("Time for your reel", copy.title)
+        assertEquals("Time for your saved link", copy.title)
         assertEquals("Motivation · Tap to open in Instagram", copy.body)
+    }
+
+    @Test
+    fun formatsYouTubeAndGenericLinksCleanly() {
+        val yt = NotificationContentFormatter.format("Guitar tutorial", "Study", "YouTube")
+        assertEquals("Study · Tap to open in YouTube", yt.body)
+        val web = NotificationContentFormatter.format("Docs page", null, "Link")
+        assertEquals("Tap to open link", web.body)
     }
 
     @Test

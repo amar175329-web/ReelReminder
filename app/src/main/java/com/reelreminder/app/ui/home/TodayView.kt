@@ -479,9 +479,14 @@ fun TodayView(
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(Brush.linearGradient(colors))
                                     ) {
-                                        if (!reel.coverUri.isNullOrBlank()) {
+                                        val thumbModel: Any? = when {
+                                            !reel.coverUri.isNullOrBlank() -> File(reel.coverUri)
+                                            !reel.metaThumbnailUrl.isNullOrBlank() && reel.metaThumbnailUrl.startsWith("https://") -> reel.metaThumbnailUrl
+                                            else -> null
+                                        }
+                                        if (thumbModel != null) {
                                             AsyncImage(
-                                                model = File(reel.coverUri),
+                                                model = thumbModel,
                                                 contentDescription = null,
                                                 contentScale = ContentScale.Crop,
                                                 modifier = Modifier.fillMaxSize()

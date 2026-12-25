@@ -63,11 +63,31 @@ class ReelOpener(
 ) {
     suspend fun open(reelId: Long, overrideMethod: OpenMethod? = null): OpenResult {
         val reel = loadReelById(reelId) ?: return OpenResult.NotFound(reelId)
-        val parsed = ShortcodeParser.parse(reel.url)
-        if (parsed == null) {
+        val parsedLink = LinkParser.parse(reel.url)
+        if (parsedLink == null) {
             logger("ReelOpener: id=$reelId shortcode=NONE uri=NONE (missing link)")
             return OpenResult.MissingLink(reelId)
         }
+
+        // Issue 38: Non-Instagram HTTPS links always open via system/browser, never forcing Instagram package.
+        if (parsedLink.platform != LinkPlatform.INSTAGRAM) {
+            val itemKey = parsedLink.itemId ?: parsedLink.host
+            logger("ReelOpener: id=$reelId platform=${parsedLink.platform.name} uri=${parsedLink.canonicalUrl}")
+            val launched = launcher.launch(
+                method = OpenMethod.M3_BROWSER,
+                reelId = reelId,
+                shortcode = itemKey,
+                uri = parsedLink.canonicalUrl
+            )
+            return if (launched) {
+                OpenResult.Opened(reelId, itemKey, parsedLink.canonicalUrl, OpenMethod.M3_BROWSER)
+            } else {
+                OpenResult.LaunchFailed(reelId, itemKey, parsedLink.canonicalUrl)
+            }
+        }
+
+        val parsed = ShortcodeParser.parse(parsedLink.canonicalUrl)
+            ?: return OpenResult.MissingLink(reelId)
 
         val method = overrideMethod ?: getOpenMethod()
         val targetUri = buildUri(method, parsed)
@@ -231,6 +251,18 @@ class AndroidReelLaunchDelegate(
 
     private fun launchBrowser(uri: String): Boolean {
         val parsedUri = Uri.parse(uri)
+        // Issue 38: Allow system app links (YouTube/X/Pinterest) or browser when opening non-Instagram HTTPS links.
+        val isInstagramUrl = parsedUri.host?.lowercase()?.let {
+            it == "instagram.com" || it == "www.instagram.com"
+        } ?: false
+        if (!isInstagramUrl) {
+            val direct = Intent(Intent.ACTION_VIEW, parsedUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { context.startActivity(direct); true }.getOrDefault(false)) {
+                return true
+            }
+        }
         val browserProbe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
         }

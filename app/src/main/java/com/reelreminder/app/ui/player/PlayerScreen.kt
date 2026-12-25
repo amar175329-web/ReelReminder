@@ -43,6 +43,8 @@ import com.reelreminder.app.ui.theme.LightB1
 import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LightMute
 import com.reelreminder.app.ui.theme.TealDark
+import com.reelreminder.app.util.LinkParser
+import com.reelreminder.app.util.LinkPlatform
 import com.reelreminder.app.util.ShortcodeParser
 
 private val ALLOWED_EMBED_HOSTS = setOf(
@@ -61,6 +63,7 @@ fun PlayerScreen(
     onOpenInBrowser: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val parsedLink = remember(reel?.url) { LinkParser.parse(reel?.url) }
     val parsed = remember(reel?.url) { ShortcodeParser.parse(reel?.url) }
     val shortcode = parsed?.shortcode
     val embedUrl = shortcode?.let { "https://www.instagram.com/reel/$it/embed/" }
@@ -86,7 +89,11 @@ fun PlayerScreen(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (shortcode != null) "Reel ID: $shortcode" else "Reel ID: Not saved",
+                    text = when {
+                        shortcode != null -> "Reel ID: $shortcode"
+                        parsedLink != null -> "${parsedLink.platform.label} link"
+                        else -> "Not saved"
+                    },
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 17.sp,
                     color = LightInk,
@@ -113,22 +120,25 @@ fun PlayerScreen(
         ) {
             Button(
                 onClick = onOpenInInstagram,
-                enabled = shortcode != null,
+                enabled = parsedLink != null,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = TealDark)
+                colors = ButtonDefaults.buttonColors(containerColor = TealDark, contentColor = Color.White)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                     contentDescription = null
                 )
                 Spacer(modifier = Modifier.padding(horizontal = 4.dp))
-                Text("Open in Instagram", fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (parsedLink?.platform == LinkPlatform.INSTAGRAM) "Open in Instagram" else "Open link",
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             OutlinedButton(
                 onClick = onOpenInBrowser,
-                enabled = shortcode != null,
+                enabled = parsedLink != null,
                 shape = RoundedCornerShape(999.dp)
             ) {
                 Text("Browser", fontWeight = FontWeight.SemiBold, color = LightInk)
@@ -181,7 +191,11 @@ fun PlayerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Not saved: this reel has no link",
+                        text = if (parsedLink != null) {
+                            "In-app preview is only available for Instagram reels. Tap Open link above."
+                        } else {
+                            "Not saved: this item has no link"
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         color = LightMute
                     )

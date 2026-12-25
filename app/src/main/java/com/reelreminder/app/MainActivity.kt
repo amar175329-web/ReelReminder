@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         if (canonicalUrl != null) {
             viewModel.onSharedUrl(canonicalUrl)
         } else {
-            Toast.makeText(this, "Only Instagram reel links work", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Only valid HTTPS links work", Toast.LENGTH_LONG).show()
         }
 
         // Do not process the same share twice if the activity is reused.
