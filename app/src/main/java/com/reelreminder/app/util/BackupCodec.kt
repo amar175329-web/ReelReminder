@@ -53,6 +53,7 @@ object BackupCodec {
                     put("endType", r.endType.name)
                     if (r.endDateIso != null) put("endDateIso", r.endDateIso)
                     if (r.endAfterCount != null) put("endAfterCount", r.endAfterCount)
+                    put("remindEnabled", r.remindEnabled)
                 }
             )
         }
@@ -103,7 +104,8 @@ object BackupCodec {
                             it.name == o.optString("endType")
                         } ?: EndType.NEVER,
                         endDateIso = o.optString("endDateIso", "").ifBlank { null },
-                        endAfterCount = if (o.has("endAfterCount")) o.optInt("endAfterCount") else null
+                        endAfterCount = if (o.has("endAfterCount")) o.optInt("endAfterCount") else null,
+                        remindEnabled = o.optBoolean("remindEnabled", true)
                     )
                 )
             }

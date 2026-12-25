@@ -40,6 +40,7 @@ data class ScheduleUiState(
     val note: String = "",
     val categoryId: Long = 1L,
     val coverUri: String? = null,
+    val remindEnabled: Boolean = true,
     val type: ScheduleType = ScheduleType.ONCE,
     /** UTC midnight millis, matching Material 3's DatePicker contract. Always non-blank. */
     val dateUtcMillis: Long = TimeUtils.localDateToUtcMillis(LocalDate.now()),
@@ -105,6 +106,7 @@ class ScheduleViewModel(
                     note = reel.note,
                     categoryId = reel.categoryId,
                     coverUri = reel.coverUri,
+                    remindEnabled = reel.remindEnabled,
                     type = reel.scheduleType,
                     dateUtcMillis = dateUtcMillis,
                     hour = time.hour,
@@ -154,6 +156,17 @@ class ScheduleViewModel(
 
     fun updateCoverUri(path: String?) {
         _state.update { it.copy(coverUri = path) }
+    }
+
+    fun updateRemindEnabled(enabled: Boolean) {
+        _state.update {
+            it.copy(
+                remindEnabled = enabled,
+                onceInPast = if (enabled) it.onceInPast else false,
+                noDaysSelected = if (enabled) it.noDaysSelected else false
+            )
+        }
+        recomputePreview()
     }
 
     fun updateType(type: ScheduleType) {
@@ -288,25 +301,29 @@ class ScheduleViewModel(
             null
         }
         val time = LocalTime.of(current.hour, current.minute)
-        val next = NextTriggerCalculator.nextTriggerFor(
-            type = current.type,
-            time = time,
-            days = current.selectedDays,
-            onceDate = startDate,
-            now = now,
-            zone = zone,
-            repeatInterval = current.repeatInterval,
-            repeatUnit = current.repeatUnit,
-            endType = current.endType,
-            endDate = endDate,
-            endAfterCount = if (current.endType == EndType.AFTER_COUNT) current.endAfterCount else null
-        )
+        val next = if (current.remindEnabled) {
+            NextTriggerCalculator.nextTriggerFor(
+                type = current.type,
+                time = time,
+                days = current.selectedDays,
+                onceDate = startDate,
+                now = now,
+                zone = zone,
+                repeatInterval = current.repeatInterval,
+                repeatUnit = current.repeatUnit,
+                endType = current.endType,
+                endDate = endDate,
+                endAfterCount = if (current.endType == EndType.AFTER_COUNT) current.endAfterCount else null
+            )
+        } else {
+            0L
+        }
 
-        val onceInPast = current.type == ScheduleType.ONCE &&
+        val onceInPast = current.remindEnabled && current.type == ScheduleType.ONCE &&
             (next == null || next <= now.toEpochMilli())
-        val noDays = current.type == ScheduleType.WEEKLY && current.selectedDays.isEmpty()
+        val noDays = current.remindEnabled && current.type == ScheduleType.WEEKLY && current.selectedDays.isEmpty()
 
-        if (urlError != null || onceInPast || noDays || next == null) {
+        if (urlError != null || onceInPast || noDays || (current.remindEnabled && next == null)) {
             _state.update {
                 it.copy(
                     urlError = urlError,
@@ -341,16 +358,17 @@ class ScheduleViewModel(
                     } else {
                         ""
                     },
-                    nextTriggerAt = next,
+                    nextTriggerAt = next ?: 0L,
                     done = false,
                     paused = false,
                     createdAt = current.createdAt ?: System.currentTimeMillis(),
                     repeatInterval = current.repeatInterval.coerceAtLeast(1),
                     repeatUnit = current.repeatUnit,
                     endType = current.endType,
-                    endDateIso = endDate?.toString(),
-                    endAfterCount = if (current.endType == EndType.AFTER_COUNT) current.endAfterCount else null,
-                    coverUri = current.coverUri
+                    endDateIso = if (current.remindEnabled) endDate?.toString() else null,
+                    endAfterCount = if (current.remindEnabled && current.endType == EndType.AFTER_COUNT) current.endAfterCount else null,
+                    coverUri = current.coverUri,
+                    remindEnabled = current.remindEnabled
                 )
 
                 val savedId = if (current.reelId == null) {
@@ -367,7 +385,7 @@ class ScheduleViewModel(
                 }
 
                 scheduler.cancel(saved.id)
-                if (!saved.done && !saved.paused) {
+                if (saved.remindEnabled && !saved.done && !saved.paused && saved.nextTriggerAt > 0L) {
                     scheduler.schedule(saved, saved.nextTriggerAt)
                 }
 
@@ -375,7 +393,7 @@ class ScheduleViewModel(
                     it.copy(
                         isSaving = false,
                         saved = true,
-                        needsExactAlarm = !scheduler.canScheduleExact()
+                        needsExactAlarm = saved.remindEnabled && !scheduler.canScheduleExact()
                     )
                 }
             } catch (throwable: Throwable) {
@@ -392,6 +410,18 @@ class ScheduleViewModel(
     private fun recomputePreview() {
         val current = _state.value
         if (current.loading) return
+
+        if (!current.remindEnabled) {
+            _state.update {
+                it.copy(
+                    previewAt = null,
+                    summaryText = "Saved without a reminder. You can find it anytime in Vault.",
+                    onceInPast = false,
+                    noDaysSelected = false
+                )
+            }
+            return
+        }
 
         val zone = ZoneId.systemDefault()
         val now = Instant.now()

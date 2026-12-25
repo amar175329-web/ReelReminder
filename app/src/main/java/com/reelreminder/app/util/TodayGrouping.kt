@@ -23,16 +23,18 @@ object TodayGrouping {
         zone: ZoneId = ZoneId.systemDefault()
     ): TodaySections {
         val pendingSorted = reels
-            .filter { !it.done && !it.paused && it.nextTriggerAt > 0L }
+            .filter { !it.done && !it.paused && it.remindEnabled && it.nextTriggerAt > 0L }
             .sortedBy { it.nextTriggerAt }
 
         val carousel = pendingSorted.take(6)
 
         val todaysPlan = reels
             .filter { reel ->
-                if (reel.done) {
+                if (!reel.remindEnabled) {
+                    false
+                } else if (reel.done) {
                     true
-                } else if (reel.nextTriggerAt <= 0L) {
+                } else if (reel.paused || reel.nextTriggerAt <= 0L) {
                     false
                 } else {
                     val triggerDate = Instant.ofEpochMilli(reel.nextTriggerAt).atZone(zone).toLocalDate()
@@ -43,7 +45,7 @@ object TodayGrouping {
 
         val comingUp = reels
             .filter { reel ->
-                !reel.done && !reel.paused && reel.nextTriggerAt > 0L &&
+                !reel.done && !reel.paused && reel.remindEnabled && reel.nextTriggerAt > 0L &&
                     Instant.ofEpochMilli(reel.nextTriggerAt).atZone(zone).toLocalDate().isAfter(today)
             }
             .sortedBy { it.nextTriggerAt }

@@ -33,7 +33,7 @@ interface ReelDao {
     @Query("SELECT * FROM reels WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): Reel?
 
-    @Query("SELECT * FROM reels WHERE done = 0 AND paused = 0")
+    @Query("SELECT * FROM reels WHERE done = 0 AND paused = 0 AND remindEnabled = 1")
     suspend fun getActive(): List<Reel>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

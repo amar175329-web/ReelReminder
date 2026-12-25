@@ -32,6 +32,7 @@ class BootReceiver : BroadcastReceiver() {
                     intent.action == Intent.ACTION_TIMEZONE_CHANGED
 
                 app.repository.getActive().forEach { reel ->
+                    if (!reel.remindEnabled) return@forEach
                     val next = if (!recomputeAll && reel.nextTriggerAt > now.toEpochMilli()) {
                         // The stored absolute trigger is still in the future.
                         reel.nextTriggerAt

@@ -122,7 +122,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 scheduler.cancel(reel.id)
             } else {
                 val updated = repository.get(reel.id) ?: return@launch
-                if (updated.done) return@launch
+                if (updated.done || !updated.remindEnabled) return@launch
                 val next = NextTriggerCalculator.nextAfter(
                     reel = updated,
                     from = Instant.now().plusSeconds(1)
@@ -148,7 +148,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val id = repository.insert(reel)
             val restored = repository.get(id) ?: return@launch
-            if (!restored.done && !restored.paused && restored.nextTriggerAt > System.currentTimeMillis()) {
+            if (!restored.done && !restored.paused && restored.remindEnabled && restored.nextTriggerAt > System.currentTimeMillis()) {
                 scheduler.schedule(restored, restored.nextTriggerAt)
             }
         }
@@ -235,7 +235,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         payload.reels.forEach { reel ->
             val id = repository.insert(reel.copy(id = 0L))
             val saved = repository.get(id)
-            if (saved != null && !saved.done && !saved.paused && saved.nextTriggerAt > System.currentTimeMillis()) {
+            if (saved != null && !saved.done && !saved.paused && saved.remindEnabled && saved.nextTriggerAt > System.currentTimeMillis()) {
                 scheduler.schedule(saved, saved.nextTriggerAt)
             }
             count++

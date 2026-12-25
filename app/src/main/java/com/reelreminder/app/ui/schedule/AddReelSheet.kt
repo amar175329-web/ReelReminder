@@ -46,6 +46,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -108,6 +110,7 @@ fun AddReelSheet(
     onCategoryChange: (Long) -> Unit,
     onAddNewCategory: (String) -> Unit,
     onCoverChanged: (String?) -> Unit,
+    onRemindEnabledChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onUrlChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
@@ -180,7 +183,8 @@ fun AddReelSheet(
             daysOfWeek = state.selectedDays.sorted().joinToString(","),
             repeatInterval = state.repeatInterval,
             repeatUnit = state.repeatUnit,
-            coverUri = state.coverUri
+            coverUri = state.coverUri,
+            remindEnabled = state.remindEnabled
         )
     }
 
@@ -371,6 +375,39 @@ fun AddReelSheet(
                 }
             }
 
+            // Issue 36: "Remind me" switch — save without reminder or repeat
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(chipBg)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Remind me", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = inkColor)
+                    Text(
+                        text = if (state.remindEnabled) {
+                            "Send a notification at the chosen time."
+                        } else {
+                            "Save to collection only — no alarm or repeat."
+                        },
+                        fontSize = 12.sp,
+                        color = muteColor
+                    )
+                }
+                Switch(
+                    checked = state.remindEnabled,
+                    onCheckedChange = onRemindEnabledChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = TealDark
+                    )
+                )
+            }
+
+            if (state.remindEnabled) {
             // Issue 9: Always-filled Date + Time + Quick Chips
             Text("When", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = inkColor)
             FlowRow(
@@ -428,7 +465,7 @@ fun AddReelSheet(
             // Issue 10: Repeat UI (Once / Daily / Weekly / Monthly / Yearly / Custom)
             Text("Repeat", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = inkColor)
             val repeatTypes = listOf(
-                ScheduleType.ONCE to "Once",
+                ScheduleType.ONCE to "Once (no repeat)",
                 ScheduleType.DAILY to "Daily",
                 ScheduleType.WEEKLY to "Weekly",
                 ScheduleType.MONTHLY to "Monthly",
@@ -614,6 +651,7 @@ fun AddReelSheet(
                     }
                 }
             }
+            }
 
             // Live summary line (Issue 10)
             if (state.summaryText.isNotBlank()) {
@@ -657,7 +695,11 @@ fun AddReelSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = TealDark)
                 ) {
                     Text(
-                        text = if (state.reelId == null) stringResource(R.string.save_new) else stringResource(R.string.save_edit),
+                        text = when {
+                            state.reelId != null -> stringResource(R.string.save_edit)
+                            !state.remindEnabled -> "Save to Vault"
+                            else -> stringResource(R.string.save_new)
+                        },
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp,
                         color = Color.White

@@ -413,6 +413,7 @@ fun ReelReminderApp(
             onCategoryChange = scheduleViewModel::updateCategory,
             onAddNewCategory = { name -> viewModel.addCategory(name) },
             onCoverChanged = scheduleViewModel::updateCoverUri,
+            onRemindEnabledChange = scheduleViewModel::updateRemindEnabled,
             onDismiss = { showSheet = false },
             onUrlChange = scheduleViewModel::updateUrl,
             onNoteChange = scheduleViewModel::updateNote,

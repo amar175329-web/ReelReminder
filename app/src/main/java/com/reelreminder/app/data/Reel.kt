@@ -55,7 +55,9 @@ data class Reel(
     val endAfterCount: Int? = null,
     val firedCount: Int = 0,
     /** Optional app-internal file path for owner-picked cover image (Issue 12). */
-    val coverUri: String? = null
+    val coverUri: String? = null,
+    /** Issue 36: When false, reel is saved to collection with NO alarm scheduled. */
+    val remindEnabled: Boolean = true
 )
 
 fun Reel.daySet(): Set<Int> =

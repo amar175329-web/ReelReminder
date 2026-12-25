@@ -34,7 +34,7 @@ class AlarmReceiver : BroadcastReceiver() {
             try {
                 val app = context.applicationContext as ReelReminderApplication
                 val reel = app.repository.get(reelId) ?: return@launch
-                if (reel.paused) return@launch
+                if (reel.paused || !reel.remindEnabled) return@launch
                 val collectionName = app.repository.getCategory(reel.categoryId)?.name
 
                 if (isSnooze) {

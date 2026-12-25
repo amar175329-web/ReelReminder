@@ -379,6 +379,7 @@ fun formatPosterTime(time: String): String {
 }
 
 fun formatPosterRepeat(reel: Reel): String {
+    if (!reel.remindEnabled) return "Saved only"
     return when (reel.scheduleType) {
         ScheduleType.ONCE -> "Once"
         ScheduleType.DAILY -> "Daily"
