@@ -1,8 +1,6 @@
 package com.reelreminder.app.ui.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -18,17 +18,25 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.reelreminder.app.BuildConfig
 import com.reelreminder.app.ui.theme.DarkB2
 import com.reelreminder.app.ui.theme.DarkInk
 import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
+import com.reelreminder.app.ui.theme.TealDark
 import com.reelreminder.app.ui.theme.ThemeMode
+import com.reelreminder.app.util.DebugVisibilityPolicy
 import com.reelreminder.app.util.OpenMethod
 import com.reelreminder.app.util.ShareDiagnosticSnapshot
 import com.reelreminder.app.util.TapAction
@@ -41,6 +49,8 @@ fun SettingsDialog(
     onSelectTapAction: (TapAction) -> Unit,
     selectedMethod: OpenMethod,
     lastShared: ShareDiagnosticSnapshot?,
+    debugToolsVisible: Boolean,
+    onSetDebugToolsVisible: (Boolean) -> Unit,
     onSelectMethod: (OpenMethod) -> Unit,
     onCreateReelWithoutLink: () -> Unit,
     onOpenReminderHealth: () -> Unit,
@@ -50,6 +60,9 @@ fun SettingsDialog(
     onDismiss: () -> Unit
 ) {
     val isDark = LocalAppDarkTheme.current
+    val accentInk = if (isDark) MaterialTheme.colorScheme.primary else TealDark
+    var versionTaps by remember { mutableIntStateOf(0) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = if (isDark) DarkB2 else Color.White,
@@ -57,7 +70,7 @@ fun SettingsDialog(
         textContentColor = if (isDark) DarkInk else LightInk,
         title = {
             Text(
-                text = "Settings • Debug",
+                text = "Settings",
                 fontWeight = FontWeight.ExtraBold
             )
         },
@@ -122,52 +135,11 @@ fun SettingsDialog(
                     }
                 }
                 HorizontalDivider()
-                Text(
-                    text = "Open method (ADR-3)",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                OpenMethod.entries.forEach { method ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectMethod(method) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = method == selectedMethod,
-                            onClick = { onSelectMethod(method) }
-                        )
-                        Column(modifier = Modifier.padding(start = 6.dp)) {
-                            Text(
-                                text = method.label,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = method.description,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(4.dp))
-                OutlinedButton(
-                    onClick = onCreateReelWithoutLink,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Create reel without link")
-                }
                 OutlinedButton(
                     onClick = onOpenReminderHealth,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Reminder health check")
+                    Text("Reminder health check", color = MaterialTheme.colorScheme.onSurface)
                 }
                 HorizontalDivider()
                 Text(
@@ -184,13 +156,13 @@ fun SettingsDialog(
                         onClick = onExportBackup,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Export JSON", fontSize = 12.sp)
+                        Text("Export JSON", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
                     OutlinedButton(
                         onClick = onImportBackup,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Import JSON", fontSize = 12.sp)
+                        Text("Import JSON", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 OutlinedButton(
@@ -203,37 +175,111 @@ fun SettingsDialog(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Last shared (diagnostics)",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (lastShared == null) {
+
+                // Issue 44: Debug items stay hidden until deliberately unlocked via 7 taps on the version footer.
+                if (debugToolsVisible) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    HorizontalDivider()
                     Text(
-                        text = "No share received yet.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Debug tools",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = accentInk
                     )
-                } else {
                     Text(
-                        text = "MIME: ${lastShared.mimeType}\n" +
-                            "Link: ${lastShared.extractedUrl ?: "none"}\n" +
-                            "Shortcode: ${lastShared.shortcode ?: "none"}\n" +
-                            "Stream extra: ${if (lastShared.hasStreamExtra) "YES" else "NO"}\n" +
-                            "Extra keys: ${lastShared.extraKeys.joinToString(", ").ifBlank { "none" }}",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Open method",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    OpenMethod.entries.forEach { method ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectMethod(method) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = method == selectedMethod,
+                                onClick = { onSelectMethod(method) }
+                            )
+                            Column(modifier = Modifier.padding(start = 6.dp)) {
+                                Text(
+                                    text = method.label,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    text = method.description,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onCreateReelWithoutLink,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Create reel without link", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Text(
+                        text = "Last shared (diagnostics)",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (lastShared == null) {
+                        Text(
+                            text = "No share received yet.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "MIME: ${lastShared.mimeType}\n" +
+                                "Link: ${lastShared.extractedUrl ?: "none"}\n" +
+                                "Shortcode: ${lastShared.shortcode ?: "none"}\n" +
+                                "Stream extra: ${if (lastShared.hasStreamExtra) "YES" else "NO"}\n" +
+                                "Extra keys: ${lastShared.extraKeys.joinToString(", ").ifBlank { "none" }}",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = { onSetDebugToolsVisible(false) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Hide debug tools", color = accentInk)
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "ReelReminder v${BuildConfig.VERSION_NAME}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val step = DebugVisibilityPolicy.onVersionTap(
+                                currentTaps = versionTaps,
+                                currentlyUnlocked = debugToolsVisible
+                            )
+                            versionTaps = step.tapCount
+                            if (step.justUnlocked) {
+                                onSetDebugToolsVisible(true)
+                            }
+                        }
+                        .padding(vertical = 6.dp)
+                )
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done")
+                Text("Done", color = accentInk, fontWeight = FontWeight.Bold)
             }
         }
     )

@@ -116,6 +116,7 @@ fun ReelReminderApp(
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
     var selectedOpenMethod by remember { mutableStateOf(DebugPrefs.getOpenMethod(context)) }
     var selectedTapAction by remember { mutableStateOf(DebugPrefs.getTapAction(context)) }
+    var debugToolsVisible by remember { mutableStateOf(DebugPrefs.isDebugUnlocked(context)) }
     var activePlayerReelId by rememberSaveable { mutableStateOf<Long?>(null) }
     var activePlayerReel by remember { mutableStateOf<Reel?>(null) }
 
@@ -494,6 +495,16 @@ fun ReelReminderApp(
             },
             selectedMethod = selectedOpenMethod,
             lastShared = lastShared,
+            debugToolsVisible = debugToolsVisible,
+            onSetDebugToolsVisible = { visible ->
+                debugToolsVisible = visible
+                DebugPrefs.setDebugUnlocked(context, visible)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (visible) "Debug tools unlocked" else "Debug tools hidden"
+                    )
+                }
+            },
             onSelectMethod = { method ->
                 selectedOpenMethod = method
                 DebugPrefs.setOpenMethod(context, method)

@@ -161,6 +161,19 @@ object DebugPrefs {
     private const val KEY_OPEN_METHOD = "open_method"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_TAP_ACTION = "tap_action"
+    private const val KEY_DEBUG_UNLOCKED = "debug_unlocked"
+
+    fun isDebugUnlocked(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_DEBUG_UNLOCKED, false)
+    }
+
+    fun setDebugUnlocked(context: Context, unlocked: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DEBUG_UNLOCKED, unlocked)
+            .apply()
+    }
 
     fun getTapAction(context: Context): TapAction {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
