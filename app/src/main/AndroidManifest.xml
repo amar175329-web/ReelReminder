@@ -57,6 +57,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".CrashLogActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".OpenReelTrampolineActivity"
             android:excludeFromRecents="true"
             android:exported="false"

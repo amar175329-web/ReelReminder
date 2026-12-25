@@ -4,6 +4,7 @@ import android.app.Application
 import com.reelreminder.app.data.AppDatabase
 import com.reelreminder.app.data.ReelRepository
 import com.reelreminder.app.notifications.NotificationHelper
+import com.reelreminder.app.util.CrashLogStore
 
 class ReelReminderApplication : Application() {
 
@@ -18,6 +19,7 @@ class ReelReminderApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLogStore.installGlobalHandler(this)
         NotificationHelper.createChannel(this)
     }
 }
