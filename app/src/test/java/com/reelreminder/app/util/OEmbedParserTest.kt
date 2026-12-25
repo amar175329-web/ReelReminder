@@ -1,5 +1,6 @@
 package com.reelreminder.app.util
 
+import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -86,5 +87,18 @@ class OEmbedParserTest {
         assertNotNull(meta)
         assertEquals("Hello \"World\" — Test", meta!!.title)
         assertEquals("https://i.ytimg.com/vi/abc/hqdefault.jpg", meta.thumbnailUrl)
+    }
+
+    @Test
+    fun readBoundedBytesCapsPayloadWithoutApi33ReadNBytes() {
+        val large = ByteArray(10_000) { (it % 127).toByte() }
+        val result = OEmbedClient.readBoundedBytes(ByteArrayInputStream(large), 4_200)
+        assertEquals(4_200, result.size)
+        assertEquals(large[0], result[0])
+        assertEquals(large[4_199], result[4_199])
+
+        val small = ByteArray(12) { it.toByte() }
+        val smallResult = OEmbedClient.readBoundedBytes(ByteArrayInputStream(small), 4_200)
+        assertEquals(12, smallResult.size)
     }
 }

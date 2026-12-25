@@ -93,7 +93,7 @@ fun ReelPoster(
         if (category != null) {
             parseColorPair(category.gradientStart, category.gradientEnd)
         } else {
-            listOf(Color(0xFF0D9488), Color(0xFF134E4A))
+            listOf(Color(0xFF0F766E), Color(0xFF134E4A))
         }
     }
 

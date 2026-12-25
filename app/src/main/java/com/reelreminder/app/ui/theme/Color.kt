@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.Color
 val LightB1 = Color(0xFFF7FCFC)
 val LightB2 = Color(0xFFE4F4F2)
 val LightInk = Color(0xFF082A29)
-val LightMute = Color(0xFF58787A)
+val LightMute = Color(0xFF456567)
 val LightGlass = Color(0x8CFFFFFF) // 55% white
 val LightEdge = Color(0xD9FFFFFF)  // 85% white
 val LightHi = Color(0xF2FFFFFF)    // 95% white
@@ -29,6 +29,7 @@ val DarkChip = Color(0x14FFFFFF)
 // Red #FF3B30 ONLY for the "due soon" dot. No other hues in the UI chrome.
 val TealPrimary = Color(0xFF14B8A6)
 val TealDark = Color(0xFF0A7F86)
+val TealActionEnd = Color(0xFF0E7490)
 val AquaGlow = Color(0x6622D3EE)
 val RedDot = Color(0xFFFF3B30)
 
@@ -36,12 +37,11 @@ val RedDot = Color(0xFFFF3B30)
 val AquaBlob = Color(0x805EEAD4)
 val SkyBlob = Color(0x667DD3FC)
 
-// Category poster gradients:
-// Morning #0891B2 to #155E75, Motivation #0D9488 to #134E4A, Evening #2563EB to #1E3A8A, Study #059669 to #064E3B.
-val MorningGradient = listOf(Color(0xFF0891B2), Color(0xFF155E75))
-val MotivationGradient = listOf(Color(0xFF0D9488), Color(0xFF134E4A))
+// Category poster gradients (WCAG AA >= 4.5:1 with white text):
+val MorningGradient = listOf(Color(0xFF0E7490), Color(0xFF155E75))
+val MotivationGradient = listOf(Color(0xFF0F766E), Color(0xFF134E4A))
 val EveningGradient = listOf(Color(0xFF2563EB), Color(0xFF1E3A8A))
-val StudyGradient = listOf(Color(0xFF059669), Color(0xFF064E3B))
+val StudyGradient = listOf(Color(0xFF047857), Color(0xFF064E3B))
 
 fun parseColorPair(start: String, end: String): List<Color> {
     return try {

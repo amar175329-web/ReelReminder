@@ -13,8 +13,8 @@ android {
         applicationId = "com.reelreminder.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "6.1"
+        versionCode = 5
+        versionName = "6.2-phaseA"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

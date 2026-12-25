@@ -15,18 +15,18 @@ data class Category(
 ) {
     companion object {
         val DEFAULT_CATEGORIES = listOf(
-            Category(id = 1L, name = "Morning", gradientStart = "#0891b2", gradientEnd = "#155e75", isDefault = true),
-            Category(id = 2L, name = "Motivation", gradientStart = "#0d9488", gradientEnd = "#134e4a", isDefault = true),
+            Category(id = 1L, name = "Morning", gradientStart = "#0e7490", gradientEnd = "#155e75", isDefault = true),
+            Category(id = 2L, name = "Motivation", gradientStart = "#0f766e", gradientEnd = "#134e4a", isDefault = true),
             Category(id = 3L, name = "Evening", gradientStart = "#2563eb", gradientEnd = "#1e3a8a", isDefault = true),
-            Category(id = 4L, name = "Study", gradientStart = "#059669", gradientEnd = "#064e3b", isDefault = true)
+            Category(id = 4L, name = "Study", gradientStart = "#047857", gradientEnd = "#064e3b", isDefault = true)
         )
 
         val COOL_GRADIENT_PAIRS = listOf(
             "#0e7490" to "#164e63",
-            "#0284c7" to "#0c4a6e",
+            "#0369a1" to "#0c4a6e",
             "#15803d" to "#14532d",
             "#047857" to "#064e3b",
-            "#0369a1" to "#0c4a6e",
+            "#1d4ed8" to "#1e3a8a",
             "#0f766e" to "#115e59"
         )
 

@@ -1,5 +1,7 @@
 package com.reelreminder.app.util
 
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -179,6 +181,19 @@ object OEmbedClient {
         }
     }
 
+    internal fun readBoundedBytes(input: InputStream, maxBytes: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(4096)
+        var remaining = maxBytes.coerceAtLeast(0)
+        while (remaining > 0) {
+            val read = input.read(buffer, 0, minOf(buffer.size, remaining))
+            if (read <= 0) break
+            output.write(buffer, 0, read)
+            remaining -= read
+        }
+        return output.toByteArray()
+    }
+
     suspend fun fetch(rawUrl: String): LinkMetadata? = withContext(Dispatchers.IO) {
         val provider = providerLabelFor(rawUrl) ?: return@withContext null
         val endpoint = endpointFor(rawUrl) ?: return@withContext null
@@ -193,7 +208,7 @@ object OEmbedClient {
             try {
                 if (conn.responseCode !in 200..299) return@runCatching null
                 val bytes = conn.inputStream.use { input ->
-                    input.readNBytes(MAX_BYTES)
+                    readBoundedBytes(input, MAX_BYTES)
                 }
                 val body = String(bytes, Charsets.UTF_8)
                 OEmbedParser.parseJson(body, provider)

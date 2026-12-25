@@ -94,7 +94,6 @@ import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.RedDot
 import com.reelreminder.app.ui.theme.ReelReminderTheme
 import com.reelreminder.app.ui.theme.TealDark
-import com.reelreminder.app.ui.theme.TealPrimary
 import com.reelreminder.app.ui.theme.ThemeMode
 import com.reelreminder.app.ui.theme.parseColorPair
 import com.reelreminder.app.util.CoverStorage
@@ -245,7 +244,7 @@ fun AddReelSheet(
                         ),
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = TealPrimary,
+                            focusedBorderColor = TealDark,
                             unfocusedBorderColor = edgeColor,
                             focusedTextColor = inkColor,
                             unfocusedTextColor = inkColor
@@ -273,7 +272,7 @@ fun AddReelSheet(
                         maxLines = 2,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = TealPrimary,
+                            focusedBorderColor = TealDark,
                             unfocusedBorderColor = edgeColor,
                             focusedTextColor = inkColor,
                             unfocusedTextColor = inkColor
@@ -375,7 +374,10 @@ fun AddReelSheet(
                                 showNewCategoryInput = false
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = TealPrimary)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TealDark,
+                            contentColor = Color.White
+                        )
                     ) {
                         Text("Add")
                     }

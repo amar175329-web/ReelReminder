@@ -46,8 +46,8 @@ import com.reelreminder.app.ui.theme.LightGlass
 import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LightMute
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
+import com.reelreminder.app.ui.theme.TealActionEnd
 import com.reelreminder.app.ui.theme.TealDark
-import com.reelreminder.app.ui.theme.TealPrimary
 
 enum class AppTab {
     TODAY,
@@ -102,7 +102,7 @@ fun FloatingGlassNav(
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFF2DD4BF), Color(0xFF0A7F86))
+                            listOf(TealDark, TealActionEnd)
                         )
                     )
                     .border(1.dp, Color(0x80FFFFFF), CircleShape)

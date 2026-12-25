@@ -87,8 +87,8 @@ import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LightMute
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.SkyBlob
+import com.reelreminder.app.ui.theme.TealActionEnd
 import com.reelreminder.app.ui.theme.TealDark
-import com.reelreminder.app.ui.theme.TealPrimary
 import com.reelreminder.app.ui.theme.parseColorPair
 import java.util.Calendar
 
@@ -191,7 +191,7 @@ fun TodayView(
                         Icon(
                             imageVector = Icons.Outlined.LocalFireDepartment,
                             contentDescription = "Open stats",
-                            tint = TealPrimary,
+                            tint = TealDark,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
@@ -360,7 +360,7 @@ fun TodayView(
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(
                                     Brush.linearGradient(
-                                        listOf(Color(0xFF14B8A6), Color(0xFF22D3EE))
+                                        listOf(TealDark, Color(0xFF0D9488))
                                     )
                                 )
                                 .shadow(8.dp, RoundedCornerShape(9.dp), ambientColor = AquaGlow, spotColor = AquaGlow)
@@ -400,7 +400,7 @@ fun TodayView(
                             Button(
                                 onClick = onOpenAdd,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = TealPrimary,
+                                    containerColor = TealDark,
                                     contentColor = Color.White
                                 )
                             ) {
@@ -413,7 +413,7 @@ fun TodayView(
                             val cat = categoryMap[reel.categoryId]
                             val catColors = remember(cat) {
                                 if (cat != null) parseColorPair(cat.gradientStart, cat.gradientEnd)
-                                else listOf(TealPrimary, TealDark)
+                                else listOf(TealDark, TealActionEnd)
                             }
                             TimelineItemRow(
                                 reel = reel,
@@ -465,7 +465,7 @@ fun TodayView(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             comingUp.forEach { reel ->
                                 val cat = categoryMap[reel.categoryId]
-                                val colors = if (cat != null) parseColorPair(cat.gradientStart, cat.gradientEnd) else listOf(TealPrimary, TealDark)
+                                val colors = if (cat != null) parseColorPair(cat.gradientStart, cat.gradientEnd) else listOf(TealDark, TealActionEnd)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -514,7 +514,7 @@ fun TodayView(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(Brush.linearGradient(listOf(TealPrimary, TealDark)))
+                                            .background(Brush.linearGradient(listOf(TealDark, TealActionEnd)))
                                             .clickable { onPlayReel(reel) },
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -575,8 +575,8 @@ private fun TimelineItemRow(
                 modifier = Modifier
                     .size(13.dp)
                     .clip(CircleShape)
-                    .background(if (reel.done) TealPrimary else chipColor)
-                    .border(2.dp, TealPrimary, CircleShape)
+                    .background(if (reel.done) TealDark else chipColor)
+                    .border(2.dp, TealDark, CircleShape)
             )
         }
 
@@ -620,7 +620,8 @@ private fun TimelineItemRow(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (reel.done) TealPrimary else chipColor)
+                    .background(if (reel.done) TealDark else chipColor)
+                    .border(1.5.dp, if (reel.done) TealDark else muteColor.copy(alpha = 0.5f), CircleShape)
                     .clickable(onClick = onToggleDone),
                 contentAlignment = Alignment.Center
             ) {
@@ -639,7 +640,7 @@ private fun TimelineItemRow(
                     .shadow(6.dp, CircleShape, ambientColor = Color(0x660A7F86), spotColor = Color(0x660A7F86))
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(listOf(Color(0xFF14B8A6), Color(0xFF0A7F86)))
+                        Brush.linearGradient(listOf(TealDark, TealActionEnd))
                     )
                     .clickable(onClick = onPlay),
                 contentAlignment = Alignment.Center
@@ -666,7 +667,7 @@ private fun ClipboardBanner(
         colors = CardDefaults.cardColors(
             containerColor = Color(0xFFE6FFFA)
         ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, TealPrimary)
+        border = androidx.compose.foundation.BorderStroke(1.dp, TealDark)
     ) {
         Row(
             modifier = Modifier
@@ -683,7 +684,7 @@ private fun ClipboardBanner(
                 )
                 Text(
                     text = "Instagram reel link ready to save",
-                    color = Color(0xFF0D9488),
+                    color = TealDark,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -693,7 +694,7 @@ private fun ClipboardBanner(
             Button(
                 onClick = onSave,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = TealPrimary,
+                    containerColor = TealDark,
                     contentColor = Color.White
                 ),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
