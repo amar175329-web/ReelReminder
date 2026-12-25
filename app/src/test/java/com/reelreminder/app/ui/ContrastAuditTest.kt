@@ -15,6 +15,8 @@ class ContrastAuditTest {
     fun whiteOnTealPrimaryFailsAaConfirmingFixIsRequired() {
         val ratio = contrastRatio("#FFFFFF", "#14B8A6")
         assertTrue("Expected #FFFFFF on #14B8A6 to fail AA (got $ratio)", ratio < 4.5)
+        val darkPillRatio = contrastRatio("#0A7F86", "#1D3735")
+        assertTrue("Expected #0A7F86 on dark chip #1D3735 to fail AA (got $darkPillRatio)", darkPillRatio < 4.5)
     }
 
     @Test
@@ -37,7 +39,9 @@ class ContrastAuditTest {
             "#86A9A7" to "#0A2523", // DarkMute on DarkB2
             "#78350F" to "#FEF3C7", // Warning banner
             "#042F2E" to "#E6FFFA", // Clipboard banner title
-            "#0A7F86" to "#E6FFFA"  // Clipboard banner subtitle
+            "#0A7F86" to "#E6FFFA", // Clipboard banner subtitle
+            "#14B8A6" to "#0A2523", // Dark mode accent text on DarkB2 dialog/card
+            "#14B8A6" to "#1D3735"  // Dark mode platform pill text on DarkChip
         )
         pairs.forEach { (fg, bg) ->
             val ratio = contrastRatio(fg, bg)

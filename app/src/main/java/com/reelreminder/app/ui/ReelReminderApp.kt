@@ -429,8 +429,7 @@ fun ReelReminderApp(
             )
         }
 
-        if (activePlayerReelId != null) {
-            val playerId = activePlayerReelId!!
+        activePlayerReelId?.let { playerId ->
             PlayerScreen(
                 reel = activePlayerReel,
                 onBack = { activePlayerReelId = null },

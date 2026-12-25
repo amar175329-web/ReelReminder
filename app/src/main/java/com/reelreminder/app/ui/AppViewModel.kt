@@ -176,6 +176,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (next > 0L) {
                     repository.updateNextTrigger(updated.id, next)
                     scheduler.schedule(updated.copy(nextTriggerAt = next), next)
+                } else {
+                    repository.updateNextTrigger(updated.id, 0L)
+                    _uiMessage.value = "Time already passed — edit to pick a new time."
                 }
             }
         }

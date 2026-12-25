@@ -52,6 +52,7 @@ import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LightMute
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.TealDark
+import com.reelreminder.app.ui.theme.TealPrimary
 
 /**
  * Issue 35: Checks why reminders might fail when the app is closed and lets the owner fix
@@ -68,6 +69,7 @@ fun ReminderHealthDialog(
     val surfaceColor = if (isDark) MaterialTheme.colorScheme.surface else Color.White
     val inkColor = if (isDark) MaterialTheme.colorScheme.onSurface else LightInk
     val muteColor = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else LightMute
+    val accentInk = if (isDark) TealPrimary else TealDark
 
     var report by remember {
         mutableStateOf(ReminderHealthEvaluator.inspect(context, activeScheduledCount))
@@ -153,7 +155,7 @@ fun ReminderHealthDialog(
                                 Text(
                                     text = "Fix",
                                     fontWeight = FontWeight.Bold,
-                                    color = TealDark
+                                    color = accentInk
                                 )
                             }
                         }
@@ -196,7 +198,7 @@ fun ReminderHealthDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = TealDark, fontWeight = FontWeight.Bold)
+                Text("Close", color = accentInk, fontWeight = FontWeight.Bold)
             }
         }
     )

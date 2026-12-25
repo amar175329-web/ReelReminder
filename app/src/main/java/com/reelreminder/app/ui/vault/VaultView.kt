@@ -78,6 +78,7 @@ import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LightMute
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.TealDark
+import com.reelreminder.app.ui.theme.TealPrimary
 import com.reelreminder.app.ui.theme.parseColorPair
 import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.LinkPlatform
@@ -106,6 +107,7 @@ fun VaultView(
     val isDark = LocalAppDarkTheme.current
     val dialogBg = if (isDark) DarkB2 else Color.White
     val inkColor = if (isDark) DarkInk else LightInk
+    val accentInk = if (isDark) TealPrimary else TealDark
 
     var showNewCategoryDialog by remember { mutableStateOf(false) }
     var renamingCategory by remember { mutableStateOf<Category?>(null) }
@@ -178,7 +180,7 @@ fun VaultView(
             },
             dismissButton = {
                 TextButton(onClick = { showNewCategoryDialog = false }) {
-                    Text(stringResource(R.string.cancel), color = TealDark)
+                    Text(stringResource(R.string.cancel), color = accentInk)
                 }
             }
         )
@@ -219,7 +221,7 @@ fun VaultView(
             },
             dismissButton = {
                 TextButton(onClick = { renamingCategory = null }) {
-                    Text(stringResource(R.string.cancel), color = TealDark)
+                    Text(stringResource(R.string.cancel), color = accentInk)
                 }
             }
         )
@@ -251,7 +253,7 @@ fun VaultView(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Move items to ${other.name}", color = TealDark, fontWeight = FontWeight.SemiBold)
+                            Text("Move items to ${other.name}", color = accentInk, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -269,7 +271,7 @@ fun VaultView(
             },
             dismissButton = {
                 TextButton(onClick = { deletingCategory = null }) {
-                    Text(stringResource(R.string.cancel), color = TealDark)
+                    Text(stringResource(R.string.cancel), color = accentInk)
                 }
             }
         )
@@ -715,7 +717,7 @@ private fun LightCollectionItemCard(
                             text = platform.label,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TealDark
+                            color = if (isDark) TealPrimary else TealDark
                         )
                     }
                     Box(

@@ -96,6 +96,7 @@ import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.RedDot
 import com.reelreminder.app.ui.theme.ReelReminderTheme
 import com.reelreminder.app.ui.theme.TealDark
+import com.reelreminder.app.ui.theme.TealPrimary
 import com.reelreminder.app.ui.theme.ThemeMode
 import com.reelreminder.app.ui.theme.parseColorPair
 import com.reelreminder.app.util.CoverStorage
@@ -139,6 +140,7 @@ fun AddReelSheet(
     val muteColor = if (isDark) DarkMute else LightMute
     val chipBg = if (isDark) DarkChip else LightChip
     val edgeColor = if (isDark) DarkEdge else LightEdge
+    val iconAccent = if (isDark) TealPrimary else TealDark
 
     val currentCategory = categories.find { it.id == selectedCategoryId } ?: categories.firstOrNull()
 
@@ -452,7 +454,7 @@ fun AddReelSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Outlined.CalendarToday, contentDescription = "Pick date", tint = TealDark, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.CalendarToday, contentDescription = "Pick date", tint = iconAccent, modifier = Modifier.size(18.dp))
                     Text(dateText, color = inkColor, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
 
@@ -466,7 +468,7 @@ fun AddReelSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Outlined.AccessTime, contentDescription = "Pick time", tint = TealDark, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.AccessTime, contentDescription = "Pick time", tint = iconAccent, modifier = Modifier.size(18.dp))
                     Text(timeText, color = inkColor, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
@@ -650,7 +652,7 @@ fun AddReelSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = TealDark, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = iconAccent, modifier = Modifier.size(16.dp))
                         Text("End date: $endDateText", color = inkColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                 } else if (state.endType == EndType.AFTER_COUNT) {

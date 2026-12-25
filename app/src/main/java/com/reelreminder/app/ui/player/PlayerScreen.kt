@@ -194,6 +194,10 @@ fun PlayerScreen(
                         if (webView.url != embedUrl) {
                             webView.loadUrl(embedUrl)
                         }
+                    },
+                    onRelease = { webView ->
+                        webView.stopLoading()
+                        webView.destroy()
                     }
                 )
             } else {
