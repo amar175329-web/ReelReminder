@@ -1,168 +1,112 @@
 # ReelReminder
 
 A local-only Android app that saves shared Instagram reel links and reminds you
-about them with exact `AlarmManager` notifications. No backend, no accounts, no
-network calls — everything lives in a Room database on the device.
+about them with exact `AlarmManager` notifications. No backend, no accounts, and
+no background network calls — data lives locally in a Room database and
+app-private storage on the device.
 
-## APK
-
-```
-builds/reelreminder-debug.apk
-```
-
-Built with `./gradlew assembleDebug`. The same artifact is produced at
-`app/build/outputs/apk/debug/app-debug.apk`.
+## Version & SDK
 
 - Package: `com.reelreminder.app`
-- Version: 1.0 (versionCode 1)
-- minSdk 26, targetSdk 35, compileSdk 35
-- Kotlin 2.0.21, AGP 8.7.3, Gradle 8.9, Compose BOM 2024.10.01, Room 2.6.1
+- Version: `6.1` (`versionCode = 4`)
+- `minSdk = 26` (Android 8.0), `targetSdk = 36`, `compileSdk = 36`
+- Kotlin `2.0.21`, AGP `8.7.3`, Gradle `8.9`, Compose BOM `2024.10.01`, Room `2.6.1`, Coil `2.7.0`
+- Signing: currently debug-signed (`app-debug.apk` on GitHub Release `v6.1`); release signing & R8 tracked in G1/G4.
 
-## Build
+## Build, Test & Checks
 
-Requirements: JDK 17 and an Android SDK with platform 35 + build-tools 35.
+Requirements: JDK 17 and Android SDK with `platforms;android-36` and `build-tools;36.0.0`.
+Set `sdk.dir=/path/to/android-sdk` in `local.properties` (gitignored) or export `ANDROID_SDK_ROOT` / `ANDROID_HOME`.
 
 ```bash
-cd /root/work/reelreminder
-./gradlew assembleDebug
-./gradlew testDebugUnitTest
+# Build, lint, and unit tests
+./gradlew lintDebug testDebugUnitTest assembleDebug
+
+# Coverage (after G3 PR #2 merges)
+./gradlew jacocoTestReport
+
+# Unsigned R8 release build (after G4 PR #6 merges)
+./gradlew lintRelease assembleRelease
+
+# Instrumented tests (requires connected device or emulator)
+./gradlew connectedDebugAndroidTest
+
+# Secret scans
+gitleaks git -v && gitleaks dir -v .
 ```
 
-`local.properties` must point at your SDK (`sdk.dir=/root/android-sdk` on this
-machine).
+Outputs:
+- Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
+- Unsigned release APK (with R8 enabled in G4): `app/build/outputs/apk/release/app-release-unsigned.apk`
+- Lint report: `app/build/reports/lint-results-debug.html`
 
 ### ARM64 build hosts
 
-Google's Maven AAPT2 artifact is x86_64-only, so on ARM64 (Termux/PRoot, Apple
-Silicon Linux VMs, etc.) Gradle fails with `Illegal instruction`. This project
-ships a wrapper at `tools/aapt2/aapt2` and sets:
+Google's Maven AAPT2 artifact is x86_64-only, so `gradle.properties` sets:
 
 ```properties
 android.aapt2FromMavenOverride=../tools/aapt2/aapt2
 ```
 
-The wrapper uses the bundled aarch64 AAPT2 on ARM64 and delegates to the SDK
-build-tools binary on x86_64. On a normal x86_64 machine you can remove that
-line from `gradle.properties` if you prefer the Maven artifact.
+`tools/aapt2/aapt2` uses the bundled aarch64 AAPT2 on Termux/ARM64 and delegates
+to the Android SDK `build-tools` binary on x86_64.
 
-## How it works
+## Project Structure
 
-| Piece | Responsibility |
-|---|---|
-| `MainActivity` | Handles `ACTION_SEND` / `text/plain`, requests `POST_NOTIFICATIONS`, opens exact-alarm settings when needed. |
-| `ReelReminderApp` | Home ↔ Schedule state navigation, share prefill, snackbars. |
-| `HomeScreen` | List of reminders with pause/resume, edit, delete, and empty-state share instructions. |
-| `ScheduleScreen` / `ScheduleViewModel` | Once (date + time), Daily (time), Weekly (weekday chips + time), live "next reminder" preview and validation. |
-| `Reel`, `ReelDao`, `AppDatabase`, `ReelRepository` | Room storage: `id, url, note, scheduleType, time, daysOfWeek, nextTriggerAt, done, createdAt` plus `paused` for the pause toggle. |
-| `UrlExtractor` | Pulls the first `http(s)` URL out of shared text. |
-| `NextTriggerCalculator` | Computes the next occurrence for once/daily/weekly schedules (unit tested). |
-| `AlarmScheduler` | `setExactAndAllowWhileIdle`, falling back to an inexact alarm when exact alarms are not permitted. |
-| `AlarmReceiver` | Shows the notification, marks Once reminders done, and reschedules Daily/Weekly. |
-| `NotificationActionReceiver` | Handles **Snooze 10 min** and **Done**. |
-| `BootReceiver` | Reschedules active reminders after reboot, app update, time change, or timezone change. |
-| `NotificationHelper` | High-importance channel, content intent that opens the link, snooze/done actions. |
-
-### Scheduling behavior
-
-- **Once** fires at the chosen date/time, then is marked done.
-- **Daily** fires at the chosen time and reschedules for the next day.
-- **Weekly** fires on each selected weekday at the chosen time and reschedules
-  for the next selected day.
-- If a one-time alarm arrives late (device asleep, exact alarms disabled), it is
-  shown rather than dropped; a missed occurrence is parked a few seconds out so
-  it still surfaces.
-- Paused and completed reminders are skipped by the alarm receiver.
-- Invalid weekly data (no days) parks the reminder one year out instead of
-  re-firing in a loop.
-
-### Permissions
-
-- `POST_NOTIFICATIONS` (Android 13+): requested at launch; a banner links to
-  settings if denied.
-- `SCHEDULE_EXACT_ALARM` (Android 12+): checked before scheduling; a banner
-  offers a settings redirect. Without it, reminders still fire but may be
-  delayed by the system.
-- `RECEIVE_BOOT_COMPLETED`: reschedule after reboot.
-
-## Manual test checklist
-
-### 1. Share from Instagram
-1. Install `builds/reelreminder-debug.apk` (`adb install -r builds/reelreminder-debug.apk`).
-2. Open Instagram → a reel → Share → **ReelReminder**.
-3. The Schedule screen opens with the reel URL pre-filled.
-4. Add a note, choose **Once**, pick a time ~2 minutes ahead, save.
-5. Confirm the reminder appears on Home with the correct next time.
-6. Lock the screen and wait. A high-importance notification appears with the
-   note as title and the link as body.
-7. Tap the notification → the reel opens in Instagram/browser.
-8. Confirm the reminder is now marked **Completed**.
-
-### 2. Once
-- Schedule a once reminder in the past → validation blocks it ("Choose a future
-  date and time").
-- After it fires, it does not fire again.
-
-### 3. Daily
-1. Create a daily reminder a couple of minutes ahead.
-2. Let it fire; tap **Done** to dismiss it for today (or leave it).
-3. Confirm the next trigger moves to the same time tomorrow.
-4. Temporarily change the device clock/timezone and confirm the reminder still
-   has a sane next time (BootReceiver also reschedules on time changes).
-
-### 4. Weekly
-1. Create a weekly reminder with two or three weekdays selected.
-2. Confirm the "Next reminder" preview shows the nearest selected day.
-3. Save, then verify the next trigger lands on a selected weekday.
-4. Deselect all days → validation shows "Choose at least one day".
-
-### 5. Reboot
-1. Create a daily or weekly reminder a few minutes ahead.
-2. Reboot the device (or `adb reboot`).
-3. Do not open the app. Wait for the trigger time.
-4. The notification still appears, proving `BOOT_COMPLETED` rescheduling works.
-
-### 6. Snooze 10 min
-1. Let a reminder fire.
-2. Tap **Snooze 10 min**.
-3. The notification disappears and a toast confirms the snooze.
-4. It reappears roughly 10 minutes later.
-5. Snooze on a daily/weekly reminder does not disturb its regular schedule.
-
-### 7. Done action
-1. Let a reminder fire and tap **Done**.
-2. The notification is dismissed and the reminder is marked completed/paused
-   from further alarms.
-
-### 8. Pause / resume, edit, delete
-- Pause a reminder → status shows **Paused** and no alarm fires.
-- Resume it → the next trigger is recalculated.
-- Edit a reminder → changes are saved and the alarm is rescheduled.
-- Delete → confirmation dialog, then the row and its alarm are removed.
-
-### 9. Permissions
-- Fresh install on Android 13+: the notification permission prompt appears.
-- Deny it → the "Notifications are off" banner appears; **Enable** opens
-  settings.
-- On Android 12+, disable exact alarms in system settings → the "Exact alarms
-  are off" banner appears; saving still works with a warning and reminders may
-  be delayed.
-
-### 10. Localization and theme
-- Switch the system language to Hindi → all UI strings and notification text
-  appear in Hindi.
-- Toggle system dark mode → the app follows it with a Material 3 dark palette.
-- Rotate the device → schedule form state survives configuration changes.
-
-### 11. No network / privacy
-- Enable airplane mode. All features above still work; no data leaves the
-  device.
-
-## Tests
-
-```bash
-./gradlew testDebugUnitTest
+```
+app/src/main/java/com/reelreminder/app/
+  MainActivity.kt                 # LAUNCHER + ACTION_SEND share target, permissions, shortcuts
+  OpenReelTrampolineActivity.kt   # NoDisplay trampoline: notification tap opens Instagram directly
+  PlayerActivity.kt               # Dedicated in-app embed preview host
+  ReelReminderApplication.kt      # App DB/repository init + notification channel (+ G7 crash log hook)
+  alarm/
+    AlarmScheduler.kt             # setExactAndAllowWhileIdle + immutable PendingIntents
+    AlarmReceiver.kt              # Shows notification, reschedules recurring, marks ONCE fired
+    BootReceiver.kt               # Restores alarms after reboot, update, clock/timezone change
+    NotificationActionReceiver.kt # Snooze 10 min / Done actions
+  data/
+    AppDatabase.kt                # Room v3 (Reel, Category, WatchLog; MIGRATION_1_2, MIGRATION_2_3)
+    Reel.kt, ReelDao.kt           # Reminder entity & DAO (repeatInterval/Unit, endType, coverUri)
+    Category.kt, CategoryDao.kt   # Collections (Morning, Motivation, Evening, Study + custom)
+    WatchLog.kt, WatchLogDao.kt   # Local watch history for streaks
+    ReelRepository.kt             # Data access & collection CRUD
+    Converters.kt                 # Room enum TypeConverters
+  notifications/
+    NotificationHelper.kt         # High-importance channel, clean copy formatter, trampoline PendingIntent
+  ui/
+    ReelReminderApp.kt            # Root navigation, radial glow background, sheets, snackbars, dialogs
+    AppViewModel.kt               # Shared state, clipboard dedup, backup export/import, delete-all
+    home/TodayView.kt             # Today carousel, Today's plan, Coming up, streak chip
+    vault/VaultView.kt            # Collections list & staggered poster grid
+    schedule/AddReelSheet.kt      # Add/Edit bottom sheet, date/time pickers, repeat/ends, Photo Picker
+    schedule/ScheduleViewModel.kt # Form state, validation, live repeat summary
+    player/PlayerScreen.kt        # Optional Instagram embed WebView + Open in Instagram/Browser
+    settings/SettingsDialog.kt    # Theme, Tap action, Debug selector, Backup/Delete, Last shared
+    stats/StatsSheet.kt           # Real streak, 7-day dots, per-collection counts
+    components/                   # FloatingNav, Poster, GlassModifiers, PermissionBanner, StatusPill
+    theme/                        # Light-default teal Material 3 color scheme & typography
+  util/
+    ReelOpener.kt                 # Single reel-open entry point (M1/M2/M3/in-app + TapAction)
+    ShortcodeParser.kt            # Strict Instagram HTTPS reel/p/tv shortcode extraction
+    MediaIdCodec.kt               # Base64url shortcode <-> numeric media ID codec
+    UrlExtractor.kt               # URL extraction and validation helper
+    NextTriggerCalculator.kt      # DST-safe java.time schedule engine + human summary
+    StreakCalculator.kt           # Local-day streak calculator from WatchLog
+    TodayGrouping.kt              # Carousel / Today's plan / Coming up grouping
+    ShareDiagnostics.kt           # Last-shared MIME/extra-keys snapshot (no extra content)
+    BackupCodec.kt                # JSON export/import codec
+    CoverStorage.kt               # Photo Picker copy/delete inside app-private storage
+    TimeUtils.kt                  # Time formatting and UTC date conversions
+site/                             # Static website (Vercel Root Directory = site): landing, privacy, preview
+docs/                             # STATUS, ISSUES, DECISIONS, EVIDENCE, DEVICE_CHECKLIST, FRESHNESS_CHECK
+assets/logo_pack/                 # Master light logo + adaptive & monochrome notification icons
+prototype/index.html              # Visual & behavioral prototype
+tools/aapt2/                      # Multi-arch AAPT2 wrapper
 ```
 
-Covers URL extraction (Instagram share text, punctuation, multiple URLs) and
-next-trigger math for once/daily/weekly schedules, including DST-safe
-`java.time` calculations.
+## Privacy & Network
+
+- No backend, no accounts, no analytics SDKs, no scraping, no unofficial Instagram endpoints.
+- `INTERNET` is used only when opening the optional in-app Instagram embed preview.
+- Public website: `https://reelreminder.vercel.app/` (hosted on Vercel from `site/`).
+- Releases & APK downloads: `https://github.com/amar175329-web/ReelReminder/releases`.

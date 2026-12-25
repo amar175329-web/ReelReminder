@@ -7,36 +7,47 @@ Source: real-device testing by the owner (labels: REAL = observed by owner). Do 
 | 2 | A | Notification tap opens a different reel | PARTIAL |
 | 3 | A | Play on a reel with no saved link must say "Not saved" | PARTIAL |
 | 4 | A | Share capture, share-sheet visibility, diagnostics | PARTIAL |
-| 5 | B | Content overlaps status bar / nav bar; screens must scroll | TODO |
-| 6 | B | Theme too dark; big circle looks like foreground | TODO |
-| 7 | B | Logo too dark; app icon + notification icon | TODO |
-| 8 | B | Back from picker/sheet shows a white screen | TODO |
-| 9 | B | Date/time fields blank; pickers dark; cancel must keep old value | TODO |
-| 10 | B | Repeat UI: Custom looks odd; more repeat types; Ends | TODO |
-| 11 | B | Scheduler engine, alarms reliability, DB migration (no data loss) | TODO |
-| 12 | C | Thumbnails / covers everywhere | TODO |
-| 13 | C | Edit, delete (Undo), cancel, pause, mark watched | TODO |
-| 14 | C | Collections: create, rename, delete (move or delete reels) | TODO |
-| 15 | C | Streak chip does nothing; real stats | TODO |
-| 16 | C | Today screen and "Coming up" meaning | TODO |
-| 17 | D | Permissions, privacy, delete-my-data, backup | TODO |
-| 18 | D | Security checks (Section 49.2, M04) | TODO |
+| 5 | B | Content overlaps status bar / nav bar; screens must scroll | PARTIAL |
+| 6 | B | Theme too dark; big circle looks like foreground | PARTIAL |
+| 7 | B | Logo too dark; app icon + notification icon | PARTIAL |
+| 8 | B | Back from picker/sheet shows a white screen | PARTIAL |
+| 9 | B | Date/time fields blank; pickers dark; cancel must keep old value | PARTIAL |
+| 10 | B | Repeat UI: Custom looks odd; more repeat types; Ends | PARTIAL |
+| 11 | B | Scheduler engine, alarms reliability, DB migration (no data loss) | PARTIAL |
+| 12 | C | Thumbnails / covers everywhere | PARTIAL |
+| 13 | C | Edit, delete (Undo), cancel, pause, mark watched | PARTIAL |
+| 14 | C | Collections: create, rename, delete (move or delete reels) | PARTIAL |
+| 15 | C | Streak chip does nothing; real stats | PARTIAL |
+| 16 | C | Today screen and "Coming up" meaning | PARTIAL |
+| 17 | D | Permissions, privacy, delete-my-data, backup | PARTIAL |
+| 18 | D | Security checks (Section 49.2, M04) | PARTIAL |
 | 19 | D | UI parity with prototype + accessibility | TODO |
-| 20 | D | Tests, coverage, lint, quality-gate report (Section 48) | TODO |
-| 21 | D | CI pipeline (GitHub Actions) | TODO |
-| 22 | D | Website on Vercel (landing, download, privacy, design preview) | TODO |
-| 23 | D | APK release with checksum; install-over-existing check | TODO |
-| 24 | D | Handover docs + final report (A to K) | TODO |
+| 20 | D | Tests, coverage, lint, quality-gate report (Section 48) | PARTIAL |
+| 21 | D | CI pipeline (GitHub Actions) | PARTIAL |
+| 22 | D | Website on Vercel (landing, download, privacy, design preview) | PARTIAL |
+| 23 | D | APK release with checksum; install-over-existing check | PARTIAL |
+| 24 | D | Handover docs + final report (A to K) | PARTIAL |
 | 25 | A2 | Notification tap opens Instagram directly (trampoline activity) | PARTIAL |
 | 26 | A2 | Play buttons open Instagram directly + Preview here + Tap action setting | PARTIAL |
 | 27 | A2 | Notification text: note/default title + collection body, never raw URL | PARTIAL |
 | 28 | B | Remove ALL pink/lavender; explicit teal/white Material colorScheme + glass sheets | PARTIAL |
 | 29 | B | System bars: dark icons in every light window, safe sheet/nav insets | PARTIAL |
 | 30 | B | Real stats: new install = 0, fired != watched, fix 1 day / Morning 1 bug | PARTIAL |
-| 31 | B | Fix broken arrow in Tip text (plain words) | DONE |
+| 31 | B | Fix broken arrow in Tip text (plain words) | PARTIAL |
 | 32 | B | In-app player: fix Instagram embed layout glitch or mark KNOWN GLITCH | PARTIAL |
 | 33 | B | New logo from assets/logo_new.png (header, adaptive icon, monochrome, site) | PARTIAL |
-| 34 | B | Microcopy sweep: sentence case, no raw URLs in UI, no broken symbols | DONE |
+| 34 | B | Microcopy sweep: sentence case, no raw URLs in UI, no broken symbols | PARTIAL |
+| 35 | E | Reminders fire when app is closed (+ Reminder health check screen) | TODO |
+| 36 | E | "Remind me" switch (save without reminder) | TODO |
+| 37 | E | Automatic cover and description from official sources | TODO |
+| 38 | E | Multi-platform (YouTube, X, Pinterest, other) | TODO |
+| 39 | E | Collection screen light, thumbnail + 3-line description | TODO |
+| 40 | E | White snackbars / toasts / dialogs | TODO |
+| 41 | E | Sheet buttons not cut | TODO |
+| 42 | E | No purple category colours (`Category.kt:29` still has `#4338ca`/`#3730a3`) | TODO |
+| 43 | E | Today bottom padding (`180.dp` present; device proof pending) | PARTIAL |
+| 44 | E | Debug items hidden in release/normal Settings | TODO |
+| 45 | E | Self-audit | TODO |
 
 ## Milestone A: exact reel (CRITICAL, do first)
 ### 1. Play opens a different reel (REAL, owner: "a new reel I never saved opens, Instagram just opens")
