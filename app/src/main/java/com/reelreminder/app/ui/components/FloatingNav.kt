@@ -69,7 +69,7 @@ fun FloatingGlassNav(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 16.dp, start = 18.dp, end = 18.dp),
+            .padding(bottom = LayoutMetrics.FLOATING_NAV_BOTTOM_GAP_DP.dp, start = 18.dp, end = 18.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -80,7 +80,7 @@ fun FloatingGlassNav(
                 .clip(CircleShape)
                 .background(pillBg)
                 .border(1.dp, pillEdge, CircleShape)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = LayoutMetrics.FLOATING_NAV_VERTICAL_PADDING_DP.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -97,7 +97,7 @@ fun FloatingGlassNav(
             Box(
                 modifier = Modifier
                     .padding(horizontal = 6.dp)
-                    .size(60.dp)
+                    .size(LayoutMetrics.FLOATING_NAV_BUTTON_SIZE_DP.dp)
                     .shadow(12.dp, CircleShape, ambientColor = Color(0x6614B8A6), spotColor = Color(0x6614B8A6))
                     .clip(CircleShape)
                     .background(

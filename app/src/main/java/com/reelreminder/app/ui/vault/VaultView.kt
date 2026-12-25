@@ -63,6 +63,7 @@ import coil.compose.AsyncImage
 import com.reelreminder.app.R
 import com.reelreminder.app.data.Category
 import com.reelreminder.app.data.Reel
+import com.reelreminder.app.ui.components.LayoutMetrics
 import com.reelreminder.app.ui.components.formatPosterRepeat
 import com.reelreminder.app.ui.components.formatPosterTime
 import com.reelreminder.app.ui.components.glass
@@ -294,7 +295,7 @@ private fun VaultCollectionsList(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 16.dp)
-            .padding(bottom = 196.dp)
+            .padding(bottom = LayoutMetrics.VAULT_BOTTOM_PADDING_DP.dp)
     ) {
         Text(
             text = stringResource(R.string.tab_vault),
@@ -485,7 +486,7 @@ private fun CategoryDetailView(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 16.dp)
-            .padding(bottom = 196.dp)
+            .padding(bottom = LayoutMetrics.VAULT_BOTTOM_PADDING_DP.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

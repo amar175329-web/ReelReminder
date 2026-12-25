@@ -68,6 +68,7 @@ import com.reelreminder.app.R
 import com.reelreminder.app.data.Category
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.notifications.NotificationHelper
+import com.reelreminder.app.ui.components.LayoutMetrics
 import com.reelreminder.app.ui.components.PermissionBanner
 import com.reelreminder.app.ui.components.ReelPoster
 import com.reelreminder.app.ui.components.formatPosterRepeat
@@ -145,7 +146,7 @@ fun TodayView(
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(top = 8.dp, bottom = 180.dp)
+                .padding(top = 8.dp, bottom = LayoutMetrics.TODAY_BOTTOM_PADDING_DP.dp)
         ) {
             // Header Bar
             Row(
