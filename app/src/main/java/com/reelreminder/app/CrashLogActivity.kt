@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -15,7 +16,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.reelreminder.app.ui.theme.ThemeMode
 import com.reelreminder.app.util.CrashLogStore
+import com.reelreminder.app.util.DebugPrefs
 
 /**
  * Non-composable debug screen showing the sanitized last local crash log with a Copy button (G7).
@@ -26,16 +31,33 @@ class CrashLogActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val themeMode = DebugPrefs.getThemeMode(this)
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val isDark = when (themeMode) {
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+            ThemeMode.SYSTEM -> systemDark
+        }
+        val bgColor = if (isDark) Color.parseColor("#061615") else Color.parseColor("#F7FCFC")
+        val cardColor = if (isDark) Color.parseColor("#0A2523") else Color.WHITE
+        val inkColor = if (isDark) Color.parseColor("#E8F8F6") else Color.parseColor("#082A29")
+        val muteColor = if (isDark) Color.parseColor("#86A9A7") else Color.parseColor("#456567")
+
         val pad = dp(16)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#F7FCFC"))
-            setPadding(pad, dp(40), pad, dp(24))
+            setBackgroundColor(bgColor)
+            setPadding(pad, dp(24), pad, dp(24))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(pad + bars.left, dp(16) + bars.top, pad + bars.right, dp(16) + bars.bottom)
+            insets
         }
 
         val title = TextView(this).apply {
             text = "Last local crash log"
-            setTextColor(Color.parseColor("#082A29"))
+            setTextColor(inkColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             setTypeface(typeface, Typeface.BOLD)
         }
@@ -43,7 +65,7 @@ class CrashLogActivity : Activity() {
 
         val subtitle = TextView(this).apply {
             text = "Stored only on this device. Links and notes are redacted. No telemetry is sent."
-            setTextColor(Color.parseColor("#58787A"))
+            setTextColor(muteColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, dp(4), 0, dp(12))
         }
@@ -54,8 +76,8 @@ class CrashLogActivity : Activity() {
 
         val logView = TextView(this).apply {
             text = display
-            setTextColor(Color.parseColor("#082A29"))
-            setBackgroundColor(Color.WHITE)
+            setTextColor(inkColor)
+            setBackgroundColor(cardColor)
             setTypeface(Typeface.MONOSPACE, Typeface.NORMAL)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(dp(12), dp(12), dp(12), dp(12))

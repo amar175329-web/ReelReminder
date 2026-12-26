@@ -48,6 +48,7 @@ import com.reelreminder.app.ui.theme.LightMute
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.TealActionEnd
 import com.reelreminder.app.ui.theme.TealDark
+import com.reelreminder.app.ui.theme.TealPrimary
 
 enum class AppTab {
     TODAY,
@@ -143,7 +144,7 @@ private fun NavTabButton(
 ) {
     val isDark = LocalAppDarkTheme.current
     val activeBg = if (isDark) DarkChip else LightChip
-    val activeColor = TealDark
+    val activeColor = if (isDark) TealPrimary else TealDark
     val inactiveColor = if (isDark) DarkMute else LightMute
 
     Box(

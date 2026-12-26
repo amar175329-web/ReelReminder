@@ -42,6 +42,7 @@ data class ScheduleUiState(
     val url: String = "",
     val note: String = "",
     val categoryId: Long = 1L,
+    val originalCoverUri: String? = null,
     val coverUri: String? = null,
     val remindEnabled: Boolean = true,
     val type: ScheduleType = ScheduleType.ONCE,
@@ -86,6 +87,7 @@ class ScheduleViewModel(
 
     private var loadJob: Job? = null
     private var saveJob: Job? = null
+    private val sessionPickedCovers = mutableSetOf<String>()
 
     fun start(editingId: Long?, sharedUrl: String?, defaultCategory: Long = 1L) {
         loadJob?.cancel()
@@ -117,6 +119,7 @@ class ScheduleViewModel(
                     url = reel.url,
                     note = reel.note,
                     categoryId = reel.categoryId,
+                    originalCoverUri = reel.coverUri,
                     coverUri = reel.coverUri,
                     remindEnabled = reel.remindEnabled,
                     type = reel.scheduleType,
@@ -175,7 +178,27 @@ class ScheduleViewModel(
     }
 
     fun updateCoverUri(path: String?) {
+        val current = _state.value
+        val previous = current.coverUri
+        if (path != null && path != current.originalCoverUri) {
+            sessionPickedCovers.add(path)
+        }
+        // Only remove superseded covers picked during this unsaved session; never delete originalCoverUri before Save.
+        if (previous != null && previous != path && previous != current.originalCoverUri && previous in sessionPickedCovers) {
+            com.reelreminder.app.util.CoverStorage.deleteFile(previous)
+            sessionPickedCovers.remove(previous)
+        }
         _state.update { it.copy(coverUri = path) }
+    }
+
+    fun discardUnsavedCovers() {
+        val orig = _state.value.originalCoverUri
+        sessionPickedCovers.forEach { path ->
+            if (path != orig) {
+                com.reelreminder.app.util.CoverStorage.deleteFile(path)
+            }
+        }
+        sessionPickedCovers.clear()
     }
 
     fun updateRemindEnabled(enabled: Boolean) {
@@ -420,6 +443,18 @@ class ScheduleViewModel(
                     _state.update { it.copy(isSaving = false) }
                     return@launch
                 }
+
+                // Clean up replaced/removed original cover and any abandoned picks only AFTER DB save succeeds.
+                val origCover = current.originalCoverUri
+                if (origCover != null && origCover != saved.coverUri) {
+                    com.reelreminder.app.util.CoverStorage.deleteFile(origCover)
+                }
+                sessionPickedCovers.forEach { picked ->
+                    if (picked != saved.coverUri) {
+                        com.reelreminder.app.util.CoverStorage.deleteFile(picked)
+                    }
+                }
+                sessionPickedCovers.clear()
 
                 scheduler.cancel(saved.id)
                 if (saved.remindEnabled && !saved.done && !saved.paused && saved.nextTriggerAt > 0L) {

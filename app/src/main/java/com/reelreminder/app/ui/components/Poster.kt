@@ -189,11 +189,13 @@ fun ReelPoster(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (showCountdown && reel.nextTriggerAt > 0L) {
+                if (showCountdown && reel.remindEnabled && reel.nextTriggerAt > 0L) {
                     CountdownPill(reel.nextTriggerAt)
                 }
 
-                GlassPill(text = formatPosterTime(reel.time))
+                if (reel.remindEnabled) {
+                    GlassPill(text = formatPosterTime(reel.time))
+                }
 
                 GlassPill(text = formatPosterRepeat(reel))
 
@@ -202,18 +204,25 @@ fun ReelPoster(
                     Box {
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color(0x44000000))
                                 .clickable { menuOpen = true },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.MoreHoriz,
-                                contentDescription = "Reel options",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0x55000000)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.MoreHoriz,
+                                    contentDescription = "Reel options",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                         val isDark = LocalAppDarkTheme.current
                         DropdownMenu(
@@ -272,8 +281,15 @@ fun ReelPoster(
                 }
             }
 
-            // Headline (user note)
-            val displayNote = reel.note.ifBlank { "Saved reel" }
+            // Headline (user note -> official oEmbed title -> platform label)
+            val platform = remember(reel.url) { com.reelreminder.app.util.LinkParser.detectPlatform(reel.url) }
+            val displayNote = when {
+                reel.note.isNotBlank() -> reel.note
+                !reel.metaTitle.isNullOrBlank() -> reel.metaTitle
+                platform == com.reelreminder.app.util.LinkPlatform.INSTAGRAM -> "Saved Instagram reel"
+                platform == com.reelreminder.app.util.LinkPlatform.WEB -> "Saved link"
+                else -> "Saved ${platform.label} link"
+            }
             Text(
                 text = displayNote,
                 color = Color.White,

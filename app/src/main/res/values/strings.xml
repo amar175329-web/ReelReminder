@@ -4,7 +4,7 @@
     <string name="home_subtitle">Your saved reels, right on time</string>
     <string name="add_reminder">New reminder</string>
     <string name="empty_title">No reels saved yet</string>
-    <string name="empty_body">Share a reel from Instagram and choose ReelReminder, or tap + to paste a link.</string>
+    <string name="empty_body">Share a link from Instagram, YouTube, X, or Pinterest and choose ReelReminder, or tap + to paste one.</string>
     <string name="empty_step_1">Open a reel in Instagram and tap Share.</string>
     <string name="empty_step_2">Choose ReelReminder in the share sheet.</string>
     <string name="empty_step_3">Pick a date and time, then save.</string>
@@ -23,7 +23,7 @@
     <string name="link_label">Reel link</string>
     <string name="link_placeholder">https://www.instagram.com/reel/…</string>
     <string name="link_error_empty">Add a link</string>
-    <string name="link_error_invalid">Only Instagram links work here</string>
+    <string name="link_error_invalid">Only valid HTTPS links work here</string>
     <string name="note_label">Note (optional)</string>
     <string name="note_placeholder">Why did you save it?</string>
     <string name="category_label">Category</string>
@@ -58,7 +58,7 @@
     <string name="vault_back">‹ Vault</string>
     <string name="collection_stats">%1$d %2$s · %3$d watched today</string>
     <string name="collection_empty_title">Nothing here yet</string>
-    <string name="collection_empty_body">Share a reel from Instagram and pick %1$s.</string>
+    <string name="collection_empty_body">Share a link from Instagram, YouTube, X, or Pinterest and pick %1$s.</string>
     <string name="clipboard_banner_title">Save copied reel?</string>
     <string name="clipboard_save">Save</string>
     <string name="in_app_tip">Tip: In Instagram, tap Share, then “Share to…” and pick ReelReminder.</string>
@@ -91,7 +91,7 @@
     <string name="weekly_days">Weekly · %1$s</string>
     <string name="reminder_saved">Reminder saved</string>
     <string name="exact_alarm_saved_warning">Saved. Exact alarms are off, so this reminder may be delayed.</string>
-    <string name="share_no_link">Only Instagram links (reels, posts, tv) are supported.</string>
+    <string name="share_no_link">Only valid HTTPS links are supported.</string>
 
     <string name="cd_back">Back</string>
     <string name="cd_edit">Edit reminder</string>

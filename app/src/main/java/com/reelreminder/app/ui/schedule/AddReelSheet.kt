@@ -289,12 +289,12 @@ fun AddReelSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFFFEF3C7))
+                                    .background(MaterialTheme.colorScheme.errorContainer)
                                     .padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
                                 Text(
                                     text = "Already saved in $dupCollection. Saving will add a second copy.",
-                                    color = Color(0xFF78350F),
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -334,7 +334,7 @@ fun AddReelSheet(
                         if (state.coverUri != null) {
                             TextButton(
                                 onClick = {
-                                    CoverStorage.deleteFile(state.coverUri)
+                                    // Defer file deletion until Save succeeds so Cancel never loses the original cover.
                                     onCoverChanged(null)
                                 }
                             ) {
@@ -765,13 +765,15 @@ fun AddReelSheet(
         }
     }
 
-    // Issue 9: Light-themed DatePickerDialog (Cancel keeps old value)
+    // Respect current Light/Dark theme inside DatePickerDialog (Cancel keeps old value)
     if (showDatePicker) {
-        ReelReminderTheme(themeMode = ThemeMode.LIGHT) {
+        val pickerBg = if (isDark) com.reelreminder.app.ui.theme.DarkB2 else Color.White
+        val pickerAction = if (isDark) TealPrimary else TealDark
+        ReelReminderTheme(themeMode = if (isDark) ThemeMode.DARK else ThemeMode.LIGHT) {
             val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.dateUtcMillis)
             DatePickerDialog(
                 onDismissRequest = { showDatePicker = false },
-                colors = DatePickerDefaults.colors(containerColor = Color.White),
+                colors = DatePickerDefaults.colors(containerColor = pickerBg),
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -779,29 +781,31 @@ fun AddReelSheet(
                             showDatePicker = false
                         }
                     ) {
-                        Text("OK", fontWeight = FontWeight.Bold, color = TealDark)
+                        Text("OK", fontWeight = FontWeight.Bold, color = pickerAction)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDatePicker = false }) {
-                        Text("Cancel", color = TealDark)
+                        Text("Cancel", color = pickerAction)
                     }
                 }
             ) {
                 DatePicker(
                     state = pickerState,
-                    colors = DatePickerDefaults.colors(containerColor = Color.White)
+                    colors = DatePickerDefaults.colors(containerColor = pickerBg)
                 )
             }
         }
     }
 
     if (showEndDatePicker) {
-        ReelReminderTheme(themeMode = ThemeMode.LIGHT) {
+        val pickerBg = if (isDark) com.reelreminder.app.ui.theme.DarkB2 else Color.White
+        val pickerAction = if (isDark) TealPrimary else TealDark
+        ReelReminderTheme(themeMode = if (isDark) ThemeMode.DARK else ThemeMode.LIGHT) {
             val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.endDateUtcMillis)
             DatePickerDialog(
                 onDismissRequest = { showEndDatePicker = false },
-                colors = DatePickerDefaults.colors(containerColor = Color.White),
+                colors = DatePickerDefaults.colors(containerColor = pickerBg),
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -809,26 +813,28 @@ fun AddReelSheet(
                             showEndDatePicker = false
                         }
                     ) {
-                        Text("OK", fontWeight = FontWeight.Bold, color = TealDark)
+                        Text("OK", fontWeight = FontWeight.Bold, color = pickerAction)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showEndDatePicker = false }) {
-                        Text("Cancel", color = TealDark)
+                        Text("Cancel", color = pickerAction)
                     }
                 }
             ) {
                 DatePicker(
                     state = pickerState,
-                    colors = DatePickerDefaults.colors(containerColor = Color.White)
+                    colors = DatePickerDefaults.colors(containerColor = pickerBg)
                 )
             }
         }
     }
 
-    // Issue 9: Light-themed TimePicker dialog (Cancel keeps old value)
+    // Respect current Light/Dark theme inside TimePicker dialog (Cancel keeps old value)
     if (showTimePicker) {
-        ReelReminderTheme(themeMode = ThemeMode.LIGHT) {
+        val pickerBg = if (isDark) com.reelreminder.app.ui.theme.DarkB2 else Color.White
+        val pickerAction = if (isDark) TealPrimary else TealDark
+        ReelReminderTheme(themeMode = if (isDark) ThemeMode.DARK else ThemeMode.LIGHT) {
             val timeState = rememberTimePickerState(
                 initialHour = state.hour,
                 initialMinute = state.minute,
@@ -836,8 +842,8 @@ fun AddReelSheet(
             )
             AlertDialog(
                 onDismissRequest = { showTimePicker = false },
-                containerColor = Color.White,
-                title = { Text("Pick time", fontWeight = FontWeight.ExtraBold, color = LightInk) },
+                containerColor = pickerBg,
+                title = { Text("Pick time", fontWeight = FontWeight.ExtraBold, color = inkColor) },
                 text = { TimePicker(state = timeState) },
                 confirmButton = {
                     TextButton(
@@ -846,12 +852,12 @@ fun AddReelSheet(
                             showTimePicker = false
                         }
                     ) {
-                        Text("OK", fontWeight = FontWeight.Bold, color = TealDark)
+                        Text("OK", fontWeight = FontWeight.Bold, color = pickerAction)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showTimePicker = false }) {
-                        Text("Cancel", color = TealDark)
+                        Text("Cancel", color = pickerAction)
                     }
                 }
             )

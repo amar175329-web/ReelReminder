@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.reelreminder.app.OpenReelTrampolineActivity
 import com.reelreminder.app.R
+import com.reelreminder.app.alarm.AlarmScheduler
 import com.reelreminder.app.alarm.NotificationActionReceiver
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.util.LinkParser
@@ -62,7 +63,7 @@ object NotificationHelper {
     fun buildPlayerIntentSpec(reelId: Long): NotificationIntentSpec {
         return NotificationIntentSpec(
             reelId = reelId,
-            requestCode = reelId.toInt(),
+            requestCode = AlarmScheduler.requestCode(reelId),
             dataUri = "reelreminder://open/$reelId"
         )
     }

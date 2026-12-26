@@ -11,8 +11,8 @@ import com.reelreminder.app.data.Reel
 import com.reelreminder.app.ui.theme.ThemeMode
 
 enum class TapAction(val label: String) {
-    INSTAGRAM("Instagram (default)"),
-    IN_APP_PREVIEW("In-app preview")
+    INSTAGRAM("Original app / browser (default)"),
+    IN_APP_PREVIEW("In-app preview (Instagram)")
 }
 
 enum class OpenMethod(val label: String, val description: String) {

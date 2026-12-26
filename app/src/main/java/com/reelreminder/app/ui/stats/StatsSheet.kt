@@ -31,6 +31,7 @@ import com.reelreminder.app.ui.theme.LightChip
 import com.reelreminder.app.ui.theme.LightInk
 import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.TealDark
+import com.reelreminder.app.ui.theme.TealPrimary
 import com.reelreminder.app.util.StreakStats
 
 @Composable
@@ -69,7 +70,7 @@ fun StatsDialog(
                             text = "${streakStats.currentStreakDays} ${if (streakStats.currentStreakDays == 1) "day" else "days"}",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 26.sp,
-                            color = TealDark
+                            color = if (isDark) TealPrimary else TealDark
                         )
                         Text(
                             text = "Current streak",

@@ -39,10 +39,16 @@ class BootReceiver : BroadcastReceiver() {
                     } else {
                         NextTriggerCalculator.nextAfter(reel = reel, from = from)
                     }
-                    if (next != reel.nextTriggerAt) {
-                        app.repository.updateNextTrigger(reel.id, next)
+                    if (next > 0L) {
+                        if (next != reel.nextTriggerAt) {
+                            app.repository.updateNextTrigger(reel.id, next)
+                        }
+                        scheduler.schedule(reel.copy(nextTriggerAt = next), next)
+                    } else {
+                        // Expired ONCE or finished repeating reminder: mark done without logging watch.
+                        app.repository.markFiredOnce(reel.id)
+                        scheduler.cancel(reel.id)
                     }
-                    scheduler.schedule(reel.copy(nextTriggerAt = next), next)
                 }
             } catch (throwable: Throwable) {
                 Log.e(TAG, "Unable to restore alarms", throwable)

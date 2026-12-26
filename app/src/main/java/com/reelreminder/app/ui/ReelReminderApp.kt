@@ -361,7 +361,10 @@ fun ReelReminderApp(
             showSettings -> showSettings = false
             showStats -> showStats = false
             activePlayerReelId != null -> activePlayerReelId = null
-            showSheet -> showSheet = false
+            showSheet -> {
+                scheduleViewModel.discardUnsavedCovers()
+                showSheet = false
+            }
             selectedCategory != null -> viewModel.selectCategory(null)
         }
     }
@@ -538,7 +541,10 @@ fun ReelReminderApp(
             onAddNewCategory = { name -> viewModel.addCategory(name) },
             onCoverChanged = scheduleViewModel::updateCoverUri,
             onRemindEnabledChange = scheduleViewModel::updateRemindEnabled,
-            onDismiss = { showSheet = false },
+            onDismiss = {
+                scheduleViewModel.discardUnsavedCovers()
+                showSheet = false
+            },
             onUrlChange = scheduleViewModel::updateUrl,
             onNoteChange = scheduleViewModel::updateNote,
             onTypeChange = scheduleViewModel::updateType,

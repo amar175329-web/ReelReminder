@@ -4,7 +4,7 @@
     <string name="home_subtitle">आपकी सेव की गई रील्स, सही समय पर</string>
     <string name="add_reminder">नया रिमाइंडर</string>
     <string name="empty_title">अभी कोई रील सेव नहीं है</string>
-    <string name="empty_body">Instagram से रील शेयर करके ReelReminder चुनें, या + दबाकर लिंक पेस्ट करें।</string>
+    <string name="empty_body">Instagram, YouTube, X या Pinterest से लिंक शेयर करके ReelReminder चुनें, या + दबाकर लिंक पेस्ट करें।</string>
     <string name="empty_step_1">Instagram में रील खोलें और Share दबाएँ।</string>
     <string name="empty_step_2">Share शीट में ReelReminder चुनें।</string>
     <string name="empty_step_3">तारीख़ और समय चुनकर सेव करें।</string>
@@ -98,7 +98,7 @@
     <string name="vault_back">‹ वॉल्ट</string>
     <string name="collection_stats">%1$d %2$s · आज %3$d देखी गईं</string>
     <string name="collection_empty_title">अभी कुछ नहीं है</string>
-    <string name="collection_empty_body">Instagram से रील शेयर करें और %1$s चुनें।</string>
+    <string name="collection_empty_body">Instagram, YouTube, X या Pinterest से लिंक शेयर करें और %1$s चुनें।</string>
     <string name="clipboard_banner_title">कॉपी की गई रील सेव करें?</string>
     <string name="clipboard_save">सेव करें</string>
     <string name="in_app_tip">सुझाव: Instagram में Share दबाएँ, फिर “Share to…” से ReelReminder चुनें।</string>

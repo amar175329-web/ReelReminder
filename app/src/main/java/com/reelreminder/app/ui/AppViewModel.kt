@@ -383,6 +383,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         repository.updateNextTrigger(reel.id, next)
                     }
                     scheduler.schedule(reel.copy(nextTriggerAt = next), next)
+                } else {
+                    repository.markFiredOnce(reel.id)
+                    scheduler.cancel(reel.id)
                 }
             }
         }

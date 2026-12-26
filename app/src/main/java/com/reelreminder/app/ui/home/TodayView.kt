@@ -92,6 +92,7 @@ import com.reelreminder.app.ui.theme.LocalAppDarkTheme
 import com.reelreminder.app.ui.theme.SkyBlob
 import com.reelreminder.app.ui.theme.TealActionEnd
 import com.reelreminder.app.ui.theme.TealDark
+import com.reelreminder.app.ui.theme.TealPrimary
 import com.reelreminder.app.ui.theme.parseColorPair
 import java.util.Calendar
 
@@ -206,7 +207,7 @@ fun TodayView(
                             Icon(
                                 imageVector = Icons.Outlined.LocalFireDepartment,
                                 contentDescription = "Open stats",
-                                tint = TealDark,
+                                tint = if (isDark) TealPrimary else TealDark,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
@@ -602,7 +603,7 @@ private fun TimelineItemRow(
                     .size(13.dp)
                     .clip(CircleShape)
                     .background(if (isWatchedToday) TealDark else chipColor)
-                    .border(2.dp, TealDark, CircleShape)
+                    .border(2.dp, if (isDark) TealPrimary else TealDark, CircleShape)
             )
         }
 
