@@ -64,3 +64,72 @@
   3. **C3 (`v6.2`, `versionCode = 6`):** Portable Netscape HTML bookmark export in Settings > Data & Privacy with strict HTML escaping & HTTPS filtering (`NetscapeBookmarkExporterTest`).
 - **Final Gate (`v6.2-rc1`, 2026-12-25 — REAL):** `lintDebug` = 0 errors; `testDebugUnitTest` = PASS (see exact count below); `assembleDebug` = PASS (`18,654,276` bytes, SHA-256 `f1435562472530bbafd3b4aab5a2b9c7d0c6d7a5cf63aa020ef2e8cbcdacc398`); `gitleaks dir` & `gitleaks git` = 0 leaks.
 - **Physical device checks:** `NOT RUN` (no phone connected).
+
+---
+
+## Session 2026-12-26 — Task 1, Task 2 (Cloud Backup), Task 3 (Audit Loop)
+
+### Environment Snapshot (REAL)
+- Synced on `v6/work` at `d35a79d` (clean working tree, 0 open PRs; `main` untouched).
+- `v6.2-rc2` release-signed APK confirmed on GitHub Releases (`2,421,353` bytes, SHA-256 `d86e8929fde385993dc8c02f841a5ffe6dcb8c405e326769958aafe08a40d955`).
+- Local release keystore verified at `~/secure/reelreminder-release.jks` (alias `reelreminder`).
+  - Public SHA-1: `F6:8F:2B:1D:DD:48:06:08:9D:ED:65:1C:25:E0:12:14:C3:B0:70:8F`
+  - Public SHA-256: `BD:5A:FE:D8:57:7A:02:22:81:C9:B7:BA:87:3C:B8:DD:92:FA:07:F4:6D:57:1A:61:16:A5:46:46:55:A5:6E:44`
+- Toolchain: `/home/ubuntu/.cache/rr-tools/env.sh` (JDK 17, Android SDK 36). Disk free: 28G; RAM avail: 4.7Gi.
+
+### Task 1 — Deleted Collections & Reels Reappearing Bug — FIXED (REAL, commit `103a231`)
+- **Failing tests written BEFORE fix (`DeletePersistenceBugTest`):** 4/4 RED failures confirmed (`appDatabaseOnOpenDoesNotReseedDefaultCategories`, `appViewModelDoesNotFlashDeletedDefaultCategoriesFromInitialValue`, `appDatabaseOnCreateDoesNotRaceAsyncInsertAll`, `appDatabaseAndRepositoryTrackDeletedItemTombstones`).
+- **Root causes fixed:**
+  1. `AppDatabase.kt`: removed `onOpen()` re-seeding of `Category.DEFAULT_CATEGORIES` (deleted default vaults returned on every restart, reboot, alarm fire, or DB reopen).
+  2. `AppDatabase.kt`: moved `onCreate()` default seeding to synchronous SQL `INSERT OR IGNORE` (`seedDefaultCategories(db)`) to remove async coroutine race.
+  3. Room v5 → v6 (`MIGRATION_5_6`): added `syncId` + `updatedAt` columns to `categories` & `reels` and added `deleted_items` tombstone table (never re-seeds deleted categories on migration).
+  4. `ReelRepository.kt`: records tombstones on `delete(reel)` and `deleteCategory(...)` (including reels deleted with the category); clears tombstone on explicit user Undo (`restoreReel`), explicit save (`saveReelByUser`), or explicit category create/rename.
+  5. `SyncMergeEngine.kt` + `BackupCodec.kt` (v2, backwards-compatible with v1): blocks deleted collections (default or custom) and deleted reels (URL or no-URL) on import and cloud restore (merge & replace), remaps reels from deleted categories to a surviving collection, and propagates remote tombstones.
+  6. `AppViewModel.kt`: `categories` `StateFlow` `initialValue = emptyList()` (stopped cold-start phantom default flash); replaced hardcoded `1L` fallbacks across `AppViewModel`, `ReelReminderApp`, and `ScheduleViewModel`.
+  7. `VaultView.kt`: resolved `liveSelectedCategory` from live `categories` list so an externally deleted collection cannot stay open.
+- **Verification (REAL):** `./gradlew --no-daemon testDebugUnitTest` → `BUILD SUCCESSFUL`, **105/105 tests passing** (0 failures, 0 errors, 0 skipped), including real SQLite file delete+reopen and `MIGRATION_1_6` tests.
+- **Docs updated:** `ADR-9` added to `docs/DECISIONS.md`; Google Cloud setup guide written to `docs/GOOGLE_CLOUD_BACKUP_SETUP.md`; `site/privacy.html` updated (not deployed).
+
+### Task 2 — Private Google Drive `appDataFolder` Cloud Backup — IMPLEMENTED & TESTED (REAL, commit `d9c2e84`)
+- **Official docs verified (2026-12-26):** `drive.appdata` scope is **Non-sensitive** (no CASA assessment; Testing mode allows up to 100 test users; Brand verification only for public launch). Android Identity `AuthorizationClient` (`play-services-auth:22.0.0`) + REST v3 `spaces=appDataFolder` + WorkManager `2.10.0`.
+- **Files added:**
+  - `CloudBackupArchive.kt`: bounded ZIP archive with `backup.json` + `covers/` (anti zip-slip + 15 MB/cover, 10 MB JSON, 80 MB total, 200 covers max).
+  - `DriveAppDataClient.kt`: testable interface + minimal HTTPS REST v3 client (`spaces=appDataFolder`, no redirects, no extra Google API client bloat).
+  - `CloudBackupManager.kt`: orchestrator enforcing empty-backup protection, last-5 version pruning, cover packing/unpacking, merge/replace restore preview without mutation, tombstone retention, token scrubbing on errors, and delete-all-cloud-backups.
+  - `CloudBackupPrefs.kt`, `CloudAuthHelper.kt` (in-memory token only, RFC 7009 revoke + `clearToken` on disconnect), `CloudBackupAndroidBridge.kt`, `CloudBackupWorker.kt` (debounced 15s WorkManager auto-backup on changes), `CloudBackupDialog.kt`.
+- **Privacy text updated:** `SettingsDialog.kt` Data & Privacy section + `site/privacy.html` (not deployed).
+- **Tests (`CloudBackupManagerTest`, 7 tests, fake Drive client):** covers upload+unpack, empty-backup protection, 5-version retention/pruning, merge & replace preview+apply without duplicates or resurrection, delete cloud backup leaving local intact, auth expiry + token redaction, zip-slip & corrupt archive rejection.
+- **Verification (REAL):** `./gradlew --no-daemon testDebugUnitTest lintDebug` → `BUILD SUCCESSFUL`, **112/112 tests passing**, **0 lint errors** (45 warnings).
+- **STOP (waiting on owner Google Cloud setup):** exact steps + package `com.reelreminder.app` + release SHA-1 `F6:8F:2B:1D:DD:48:06:08:9D:ED:65:1C:25:E0:12:14:C3:B0:70:8F` posted; live Drive round-trip = `NOT RUN` until owner finishes Cloud Console setup.
+
+### Task 3 — Audit & Bug Loop (max 10 rounds; stop after 2 clean rounds)
+- **Round 1 (`3e5e465`, 10 REAL flaws fixed, `117/117` tests, `0` lint errors / 45 warnings, `assembleDebug` PASS):**
+  1. `AddReelSheet.kt:336-346` — data loss: tapping `Remove` deleted cover file before Save (now deferred to `ScheduleViewModel.save()`).
+  2. `ScheduleViewModel.kt` — storage leak: tracks `originalCoverUri` + `sessionPickedCovers`; cleans replaced/abandoned covers after Save or Cancel.
+  3. `BootReceiver.kt:42-50` & `AppViewModel.kt:381-390` — expired `ONCE` / ended repeat reminders marked `done = true` (`markFiredOnce`) when `next <= 0L`.
+  4. `NotificationHelper.kt:65` — `requestCode` aligned with `AlarmScheduler.requestCode(reelId)`.
+  5. `Poster.kt:200` — enlarged carousel 3-dot `Reel options` touch target to `48.dp`.
+  6. `FloatingNav.kt:145`, `TodayView.kt:189,604`, `StatsSheet.kt:71` — dark-mode accent switched to `TealPrimary` (`#14B8A6`) instead of low-contrast `TealDark`.
+  7. `Poster.kt:175,274` — hide time/countdown pills on `"Saved only"` reels and prefer `metaTitle` / platform label fallback.
+  8. `AddReelSheet.kt:290,785-862` — duplicate banner uses theme `errorContainer`; Date/Time pickers respect Dark mode.
+  9. `values/strings.xml`, `values-hi/strings.xml`, `ReelOpener.kt:13` — updated Instagram-only copy to multi-platform honest copy.
+  10. `CrashLogActivity.kt` — added Dark mode support + `WindowInsetsCompat` system-bar padding.
+  - Regression suite: `Task3Round1Test.kt` (5 tests).
+- **Round 2 (`3caae3e`, 9 REAL flaws fixed, `121/121` tests, `0` lint errors / 45 warnings, `assembleDebug` PASS):**
+  1. `EmbedWebViewPolicy.kt:23-47` — rejected `rawUserInfo` and trailing-dot host spoofing on both initial embed and navigation URL checks.
+  2. `LinkParser.kt:143-155` — lowercased host in `stripTracking` so mixed-case URLs canonicalize identically for duplicate & tombstone matching.
+  3. `OEmbedClient.kt:69-79` — hardened `sanitizeHttpsUrl` to reject `rawUserInfo`, localhost, and private IPs via `LinkParser.isSafePublicHost`.
+  4. `SyncMergeEngine.kt:118-165` — mapped duplicate incoming categories directly to their resolved `local:` / `sync:` key (prevents orphaned reel remaps when normalized name is empty).
+  5. `CloudBackupDialog.kt` + `ReelReminderApp.kt` — tracked `versionsLoadFailed` so Drive list errors show an honest error message instead of `"No cloud backup versions found yet."`.
+  6. `AlarmReceiver.kt` — enqueues debounced `CloudBackupScheduler` after `ONCE` fired / repeating advance updates.
+  7. `VaultView.kt:548,1060-1100` — enlarged Back pill and status/platform filter chips to `48.dp` accessible touch height.
+  8. `SettingsDialog.kt` + `CloudBackupDialog.kt` — added `selectableGroup()`, `selectable(role = Role.RadioButton)`, `heightIn(min = 48.dp)` on radio option rows.
+  9. `TodayView.kt:126` — refreshed greeting hour on `ON_RESUME` instead of freezing at process start.
+  - Regression suite: `Task3Round2Test.kt` (4 tests).
+- **Round 3 (`e4aba79`, 3 REAL flaws fixed, `124/124` tests, `0` lint errors / 45 warnings, `assembleDebug` PASS):**
+  1. `ShortcodeParser.kt:18-38` — anchored regex strictly to `uri.rawPath` (`^/(?:reel|reels|p|tv)/([A-Za-z0-9_-]{5,})(?:/embed)?/?$`), stopping query-string spoofing & extra trailing paths, and rejected `rawUserInfo` + trailing dots.
+  2. `UrlExtractor.kt:32-39` — rejected `rawUserInfo` and trailing dots in `isValidInstagramUrl`.
+  3. `DriveAppDataClient.kt:183-196` — fell back to parsing backup timestamp from `reelreminder-backup-<ms>.zip` filename when Drive omits `createdTime`.
+  - Regression suite: `Task3Round3Test.kt` (3 tests).
+- **Round 4 (clean — 0 important flaws):** Audited `GlassModifiers.kt`, `StatusPill.kt`, `TimeText.kt`, `backup_rules.xml`, `data_extraction_rules.xml`, `shortcuts.xml`, `DebugVisibilityPolicy.kt` (minor note: unused legacy `HomeScreen.kt`/`ScheduleScreen.kt`).
+- **Round 5 (clean — 0 important flaws):** Audited `Type.kt`, `DuplicateDetector.kt`, `CloudBackupWorker.kt`, `Converters.kt`, DAOs, `AndroidManifest.xml` — stopped early after 2 consecutive clean rounds.
