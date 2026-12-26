@@ -133,3 +133,13 @@
   - Regression suite: `Task3Round3Test.kt` (3 tests).
 - **Round 4 (clean — 0 important flaws):** Audited `GlassModifiers.kt`, `StatusPill.kt`, `TimeText.kt`, `backup_rules.xml`, `data_extraction_rules.xml`, `shortcuts.xml`, `DebugVisibilityPolicy.kt` (minor note: unused legacy `HomeScreen.kt`/`ScheduleScreen.kt`).
 - **Round 5 (clean — 0 important flaws):** Audited `Type.kt`, `DuplicateDetector.kt`, `CloudBackupWorker.kt`, `Converters.kt`, DAOs, `AndroidManifest.xml` — stopped early after 2 consecutive clean rounds.
+- **10x `--rerun-tasks` stability run (2026-12-26 — REAL):** `10/10` passed (`124/124` tests each = **`1,240`** executions, `0` failures, `0` errors, `0` skipped, **0 flaky tests**).
+
+### Release Gate — `v6.3-rc1` (`versionCode = 7`, `versionName = "6.3"`) — REAL
+- `gitleaks git -v`: 53 commits scanned, **0 leaks found**.
+- `gitleaks dir -v .`: 66.48 MB scanned, **0 leaks found**.
+- `lintRelease assembleRelease`: `BUILD SUCCESSFUL in 7m 29s`, **0 lint errors** (45 warnings).
+- `app-release.apk`: **`2,804,764` bytes** (~2.67 MiB), R8 minify + resource shrink enabled.
+- APK SHA-256: `38441a14a6306eaad0680132c24616cb60d0dffd921691da1f9e66416b80595e`.
+- Signature verified (`apksigner verify`): APK Signature Scheme v2 = `true`, RSA 4096-bit, cert SHA-256 = `BD:5A:FE:D8:57:7A:02:22:81:C9:B7:BA:87:3C:B8:DD:92:FA:07:F4:6D:57:1A:61:16:A5:46:46:55:A5:6E:44` (**exact match with `v6.2-rc2`** — updates in place over `v6.2-rc2` without uninstalling!), cert SHA-1 = `F6:8F:2B:1D:DD:48:06:08:9D:ED:65:1C:25:E0:12:14:C3:B0:70:8F`.
+- **NOT RUN:** Physical phone install/smoke tests, live Google Drive OAuth & backup round-trip (waiting on owner's Google Cloud setup), Vercel deploy (not requested).
