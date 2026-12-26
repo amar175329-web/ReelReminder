@@ -7,14 +7,26 @@ import kotlinx.coroutines.flow.Flow
 data class AppliedMergeResult(
     val insertedOrUpdatedReels: List<Reel>,
     val deletedReels: List<Reel>,
-    val preview: com.reelreminder.app.util.RestorePreview
+    val preview: com.reelreminder.app.util.RestorePreview,
+    val coversRestored: Int = 0
 )
+
+interface TransactionRunner {
+    suspend fun <T> run(block: suspend () -> T): T
+
+    companion object {
+        val Direct = object : TransactionRunner {
+            override suspend fun <T> run(block: suspend () -> T): T = block()
+        }
+    }
+}
 
 class ReelRepository(
     private val reelDao: ReelDao,
     private val categoryDao: CategoryDao,
     private val watchLogDao: WatchLogDao,
-    private val deletedItemDao: DeletedItemDao
+    private val deletedItemDao: DeletedItemDao,
+    private val transactionRunner: TransactionRunner = TransactionRunner.Direct
 ) {
     val reels: Flow<List<Reel>> = reelDao.observeAll()
     val categories: Flow<List<Category>> = categoryDao.observeAll()
@@ -184,23 +196,25 @@ class ReelRepository(
      * across restart, reboot, backup import, and cloud restore.
      */
     suspend fun deleteCategory(category: Category, moveToCategoryId: Long? = null): Boolean {
-        val all = categoryDao.getAll()
-        if (all.size <= 1) return false
-        val now = System.currentTimeMillis()
-        if (moveToCategoryId != null && moveToCategoryId != category.id) {
-            reelDao.reassignCategory(category.id, moveToCategoryId, updatedAt = now)
-        } else {
-            val reelsToDelete = reelDao.getByCategory(category.id)
-            if (reelsToDelete.isNotEmpty()) {
-                reelsToDelete.forEach { r ->
-                    upsertTombstone(DeletedItem.forReel(r, deletedAt = now))
+        return transactionRunner.run {
+            val all = categoryDao.getAll()
+            if (all.size <= 1) return@run false
+            val now = System.currentTimeMillis()
+            if (moveToCategoryId != null && moveToCategoryId != category.id) {
+                reelDao.reassignCategory(category.id, moveToCategoryId, updatedAt = now)
+            } else {
+                val reelsToDelete = reelDao.getByCategory(category.id)
+                if (reelsToDelete.isNotEmpty()) {
+                    reelsToDelete.forEach { r ->
+                        upsertTombstone(DeletedItem.forReel(r, deletedAt = now))
+                    }
                 }
+                reelDao.deleteByCategory(category.id)
             }
-            reelDao.deleteByCategory(category.id)
+            upsertTombstone(DeletedItem.forCategory(category, deletedAt = now))
+            categoryDao.delete(category)
+            true
         }
-        upsertTombstone(DeletedItem.forCategory(category, deletedAt = now))
-        categoryDao.delete(category)
-        return true
     }
 
     suspend fun upsertTombstone(item: DeletedItem) {
@@ -211,65 +225,67 @@ class ReelRepository(
     }
 
     suspend fun applyMergePlan(plan: MergePlan): AppliedMergeResult {
-        deletedItemDao.upsertAll(plan.mergedTombstones)
+        return transactionRunner.run {
+            deletedItemDao.upsertAll(plan.mergedTombstones)
 
-        val catIdByKey = mutableMapOf<String, Long>()
-        categoryDao.getAll().forEach { cat ->
-            catIdByKey["local:${cat.id}"] = cat.id
-            if (cat.syncId.isNotBlank()) catIdByKey["sync:${cat.syncId}"] = cat.id
-            DeletedItem.normalizeCategoryKey(cat.name)?.let { nameKey ->
-                catIdByKey["name:$nameKey"] = cat.id
+            val catIdByKey = mutableMapOf<String, Long>()
+            categoryDao.getAll().forEach { cat ->
+                catIdByKey["local:${cat.id}"] = cat.id
+                if (cat.syncId.isNotBlank()) catIdByKey["sync:${cat.syncId}"] = cat.id
+                DeletedItem.normalizeCategoryKey(cat.name)?.let { nameKey ->
+                    catIdByKey["name:$nameKey"] = cat.id
+                }
             }
-        }
 
-        plan.categoriesToUpdate.forEach { updated ->
-            categoryDao.update(updated)
-            catIdByKey["local:${updated.id}"] = updated.id
-            catIdByKey["sync:${updated.syncId}"] = updated.id
-            DeletedItem.normalizeCategoryKey(updated.name)?.let { nameKey ->
-                catIdByKey["name:$nameKey"] = updated.id
+            plan.categoriesToUpdate.forEach { updated ->
+                categoryDao.update(updated)
+                catIdByKey["local:${updated.id}"] = updated.id
+                catIdByKey["sync:${updated.syncId}"] = updated.id
+                DeletedItem.normalizeCategoryKey(updated.name)?.let { nameKey ->
+                    catIdByKey["name:$nameKey"] = updated.id
+                }
             }
-        }
 
-        plan.categoriesToInsert.forEach { cat ->
-            val newId = categoryDao.insert(cat)
-            catIdByKey["sync:${cat.syncId}"] = newId
-            DeletedItem.normalizeCategoryKey(cat.name)?.let { nameKey ->
-                catIdByKey["name:$nameKey"] = newId
+            plan.categoriesToInsert.forEach { cat ->
+                val newId = categoryDao.insert(cat)
+                catIdByKey["sync:${cat.syncId}"] = newId
+                DeletedItem.normalizeCategoryKey(cat.name)?.let { nameKey ->
+                    catIdByKey["name:$nameKey"] = newId
+                }
             }
+
+            val deletedCatIds = plan.categoriesToDelete.map { it.id }.toSet()
+            val survivingFallbackCatId = categoryDao.getAll()
+                .firstOrNull { it.id !in deletedCatIds }
+                ?.id
+                ?: catIdByKey.values.firstOrNull()
+                ?: 1L
+
+            val affectedReels = mutableListOf<Reel>()
+            plan.reelsToUpdate.forEach { reel ->
+                val targetKey = plan.reelTargetCategoryKey[reel.syncId]
+                val resolvedCatId = targetKey?.let { catIdByKey[it] } ?: survivingFallbackCatId
+                val finalReel = reel.copy(categoryId = resolvedCatId)
+                reelDao.update(finalReel)
+                reelDao.getById(finalReel.id)?.let(affectedReels::add)
+            }
+
+            plan.reelsToInsert.forEach { reel ->
+                val targetKey = plan.reelTargetCategoryKey[reel.syncId]
+                val resolvedCatId = targetKey?.let { catIdByKey[it] } ?: survivingFallbackCatId
+                val newId = reelDao.insert(reel.copy(id = 0L, categoryId = resolvedCatId))
+                reelDao.getById(newId)?.let(affectedReels::add)
+            }
+
+            plan.reelsToDelete.forEach { reelDao.delete(it) }
+            plan.categoriesToDelete.forEach { categoryDao.delete(it) }
+
+            AppliedMergeResult(
+                insertedOrUpdatedReels = affectedReels,
+                deletedReels = plan.reelsToDelete,
+                preview = plan.preview
+            )
         }
-
-        val deletedCatIds = plan.categoriesToDelete.map { it.id }.toSet()
-        val survivingFallbackCatId = categoryDao.getAll()
-            .firstOrNull { it.id !in deletedCatIds }
-            ?.id
-            ?: catIdByKey.values.firstOrNull()
-            ?: 1L
-
-        val affectedReels = mutableListOf<Reel>()
-        plan.reelsToUpdate.forEach { reel ->
-            val targetKey = plan.reelTargetCategoryKey[reel.syncId]
-            val resolvedCatId = targetKey?.let { catIdByKey[it] } ?: survivingFallbackCatId
-            val finalReel = reel.copy(categoryId = resolvedCatId)
-            reelDao.update(finalReel)
-            reelDao.getById(finalReel.id)?.let(affectedReels::add)
-        }
-
-        plan.reelsToInsert.forEach { reel ->
-            val targetKey = plan.reelTargetCategoryKey[reel.syncId]
-            val resolvedCatId = targetKey?.let { catIdByKey[it] } ?: survivingFallbackCatId
-            val newId = reelDao.insert(reel.copy(id = 0L, categoryId = resolvedCatId))
-            reelDao.getById(newId)?.let(affectedReels::add)
-        }
-
-        plan.reelsToDelete.forEach { reelDao.delete(it) }
-        plan.categoriesToDelete.forEach { categoryDao.delete(it) }
-
-        return AppliedMergeResult(
-            insertedOrUpdatedReels = affectedReels,
-            deletedReels = plan.reelsToDelete,
-            preview = plan.preview
-        )
     }
 
     suspend fun insertWatchLogs(logs: List<WatchLog>) {

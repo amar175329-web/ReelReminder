@@ -15,7 +15,7 @@
   <p><strong>Effective date:</strong> 2026-12-26</p>
   <h2>1. Local-First Storage &amp; Optional Private Cloud Backup</h2>
   <p>ReelReminder is a local-first Android app. All saved links (Instagram, YouTube, X, Pinterest, or other HTTPS links), notes, collections, watch logs, deletion markers, and optional user-picked cover images are stored on your device. We operate no backend servers and collect no accounts, analytics, or personal data.</p>
-  <p>If you choose to connect Google Drive backup, ReelReminder stores up to 5 versioned backup archives (including your saved links, notes, collections, watch history, deletion markers, and cover images) exclusively inside the hidden <strong>appDataFolder</strong> of your own Google Drive using the non-sensitive <code>drive.appdata</code> scope. No developer server receives this data, no public links are created, and other apps cannot read it.</p>
+  <p>If you choose to connect Google Drive backup, ReelReminder stores up to 5 versioned backup archives (including your saved links, notes, collections, watch history, deletion markers, and cover images) exclusively inside the hidden <strong>appDataFolder</strong> of your own Google Drive using the non-sensitive <code>drive.appdata</code> scope. No developer server receives this data, no public links are created, and other apps cannot read it. Per Google Drive rules, uninstalling ReelReminder automatically deletes its hidden <code>appDataFolder</code> — keep a local JSON export before uninstalling if you want to move data cleanly.</p>
   <h2>2. Permissions &amp; Network Usage</h2>
   <ul>
     <li><strong>Notifications (POST_NOTIFICATIONS):</strong> Used solely to display your scheduled reminders.</li>

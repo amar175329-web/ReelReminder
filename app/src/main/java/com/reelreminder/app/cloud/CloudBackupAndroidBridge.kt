@@ -59,7 +59,7 @@ class CloudBackupAndroidDataSource(
         coverRefsByReelSyncId: Map<String, String>
     ): AppliedMergeResult {
         val coversDir = File(app.filesDir, "covers").apply { mkdirs() }
-        val restoredPathsByReelSyncId = mutableMapOf<String, String>()
+        val newlyWrittenCoverFiles = mutableListOf<File>()
 
         fun writeCoverIfPresent(reelSyncId: String, existingCoverPath: String?): String? {
             if (!existingCoverPath.isNullOrBlank() && File(existingCoverPath).isFile) {
@@ -73,7 +73,7 @@ class CloudBackupAndroidDataSource(
             return runCatching {
                 val dest = File(coversDir, "cover_${UUID.randomUUID()}.jpg")
                 dest.outputStream().use { it.write(bytes) }
-                restoredPathsByReelSyncId[reelSyncId] = dest.absolutePath
+                newlyWrittenCoverFiles.add(dest)
                 dest.absolutePath
             }.getOrDefault(existingCoverPath)
         }
@@ -87,7 +87,13 @@ class CloudBackupAndroidDataSource(
             }
         )
 
-        val applied = repository.applyMergePlan(patchedPlan)
+        val applied = try {
+            repository.applyMergePlan(patchedPlan)
+        } catch (t: Throwable) {
+            // Avoid leaving orphaned cover files behind if the database transaction fails.
+            newlyWrittenCoverFiles.forEach { file -> runCatching { file.delete() } }
+            throw t
+        }
 
         // Cancel alarms & remove orphaned covers for deleted reels.
         applied.deletedReels.forEach { reel ->
@@ -114,6 +120,6 @@ class CloudBackupAndroidDataSource(
             repository.insertWatchLogs(logs)
         }
 
-        return applied
+        return applied.copy(coversRestored = newlyWrittenCoverFiles.size)
     }
 }

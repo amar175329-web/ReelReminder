@@ -292,6 +292,22 @@ object SyncMergeEngine {
             }
             RestoreMode.REPLACE -> localReels.filter { it.id !in matchedLocalReelIds }
         }
+        val deletedReelIds = reelsToDelete.map { it.id }.toSet()
+        val alreadyUpdatedReelIds = reelsToUpdate.map { it.id }.toSet()
+
+        // Never leave a surviving local reel pointing at a deleted category
+        // (e.g., newer local reel in REPLACE mode or after a remote category tombstone).
+        if (deletedCatIds.isNotEmpty()) {
+            localReels.forEach { local ->
+                if (local.id !in deletedReelIds &&
+                    local.id !in alreadyUpdatedReelIds &&
+                    local.categoryId in deletedCatIds
+                ) {
+                    reelsToUpdate.add(local)
+                    reelTargetCategoryKey[local.syncId] = fallbackCategoryKey
+                }
+            }
+        }
 
         val preview = RestorePreview(
             mode = mode,

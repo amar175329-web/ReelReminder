@@ -284,6 +284,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Issue 17: Wipe all local data (Room, covers, alarms, share diagnostics). */
     fun deleteAllData(context: Context, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
+            CloudBackupScheduler.cancel(app)
             repository.getAllReels().forEach { reel ->
                 scheduler.cancel(reel.id)
                 NotificationHelper.cancel(app, reel.id)

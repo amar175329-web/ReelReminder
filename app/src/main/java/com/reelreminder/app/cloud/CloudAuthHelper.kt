@@ -99,6 +99,23 @@ object CloudAuthHelper {
     }
 
     /**
+     * Clears a stale/expired access token from memory and Play Services' local cache,
+     * then attempts a single silent refresh without launching consent UI.
+     */
+    suspend fun invalidateAndRefreshSilently(context: Context, staleToken: String): String? {
+        val appCtx = context.applicationContext
+        if (inMemoryToken == staleToken) {
+            inMemoryToken = null
+        }
+        suspendCancellableCoroutine<Unit> { cont ->
+            Identity.getAuthorizationClient(appCtx)
+                .clearToken(ClearTokenRequest.builder().setToken(staleToken).build())
+                .addOnCompleteListener { cont.resume(Unit) }
+        }
+        return authorizeSilently(appCtx)
+    }
+
+    /**
      * Disconnects Google Drive: clears cached token via Play Services, attempts
      * RFC 7009 token revocation over HTTPS, cancels WorkManager, and updates local prefs.
      */

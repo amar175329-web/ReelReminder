@@ -25,13 +25,17 @@ object CrashLogStore {
         """\b(note|url|link|extra_text)\s*[:=]\s*[^\n,;)]*""",
         RegexOption.IGNORE_CASE
     )
+    private val oauthTokenRegex = Regex("""ya29\.[A-Za-z0-9._-]+""")
+    private val bearerTokenRegex = Regex("""Bearer\s+\S+""", RegexOption.IGNORE_CASE)
 
     @Volatile
     private var installed = false
 
     fun sanitizeText(raw: String?): String {
         if (raw.isNullOrEmpty()) return ""
-        val withoutUrls = urlRegex.replace(raw, "<redacted-url>")
+        val withoutTokens = oauthTokenRegex.replace(raw, "<redacted-token>")
+            .let { bearerTokenRegex.replace(it, "Bearer <redacted-token>") }
+        val withoutUrls = urlRegex.replace(withoutTokens, "<redacted-url>")
         return noteFieldRegex.replace(withoutUrls) { m -> "${m.groupValues[1]}=<redacted>" }
     }
 

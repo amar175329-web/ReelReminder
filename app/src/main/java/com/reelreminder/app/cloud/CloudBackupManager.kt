@@ -170,6 +170,10 @@ class CloudBackupManager(
             val msg = "Google Drive access expired. Tap Connect to sign in again."
             stateStore.save(stateStore.load().copy(lastError = msg))
             CloudBackupOutcome.AuthExpired(msg)
+        } catch (e: DriveApiException) {
+            val msg = sanitizeError(e)
+            stateStore.save(stateStore.load().copy(lastError = msg))
+            CloudBackupOutcome.Failed(msg, transient = e.transient)
         } catch (t: Throwable) {
             val msg = sanitizeError(t)
             stateStore.save(stateStore.load().copy(lastError = msg))
@@ -182,10 +186,14 @@ class CloudBackupManager(
             val files = driveClient.listBackups().sortedByDescending { it.createdTimeMillis }
             stateStore.save(stateStore.load().copy(versionCount = files.size))
             Result.success(files)
+        } catch (e: DriveUnauthorizedException) {
+            val msg = "Google Drive access expired. Tap Connect to sign in again."
+            stateStore.save(stateStore.load().copy(lastError = msg))
+            Result.failure(DriveUnauthorizedException(msg))
         } catch (t: Throwable) {
             val msg = sanitizeError(t)
             stateStore.save(stateStore.load().copy(lastError = msg))
-            Result.failure(t)
+            Result.failure(IllegalStateException(msg))
         }
     }
 
@@ -254,7 +262,7 @@ class CloudBackupManager(
             stateStore.save(stateStore.load().copy(lastError = null))
             CloudRestoreOutcome.Restored(
                 applied = applied,
-                coversRestored = unpacked.covers.size
+                coversRestored = applied.coversRestored
             )
         } catch (t: Throwable) {
             val msg = sanitizeError(t)
@@ -276,10 +284,14 @@ class CloudBackupManager(
                 )
             )
             Result.success(files.size)
+        } catch (e: DriveUnauthorizedException) {
+            val msg = "Google Drive access expired. Tap Connect to sign in again."
+            stateStore.save(stateStore.load().copy(lastError = msg))
+            Result.failure(DriveUnauthorizedException(msg))
         } catch (t: Throwable) {
             val msg = sanitizeError(t)
             stateStore.save(stateStore.load().copy(lastError = msg))
-            Result.failure(t)
+            Result.failure(IllegalStateException(msg))
         }
     }
 

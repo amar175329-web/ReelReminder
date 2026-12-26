@@ -67,7 +67,7 @@
     <string name="weekly_days">हर हफ़्ते · %1$s</string>
     <string name="reminder_saved">रिमाइंडर सेव हो गया</string>
     <string name="exact_alarm_saved_warning">सेव हो गया, लेकिन सटीक अलार्म बंद हैं — रिमाइंडर देर से आ सकता है।</string>
-    <string name="share_no_link">शेयर किए गए टेक्स्ट में कोई लिंक नहीं मिला</string>
+    <string name="share_no_link">केवल सही HTTPS लिंक ही काम करते हैं।</string>
 
     <string name="cd_back">वापस</string>
     <string name="cd_edit">रिमाइंडर एडिट करें</string>

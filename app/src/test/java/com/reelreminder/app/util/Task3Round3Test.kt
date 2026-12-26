@@ -33,7 +33,7 @@ class Task3Round3Test {
 
     @Test
     fun driveClientFallsBackToFilenameTimestampWhenCreatedTimeMissing() {
-        val client = RestDriveAppDataClient { "unused" }
+        val client = RestDriveAppDataClient(accessTokenProvider = { "unused" })
         val json = JSONObject().apply {
             put("id", "file123")
             put("name", "${RestDriveAppDataClient.BACKUP_PREFIX}1766700000000.zip")

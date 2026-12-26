@@ -142,7 +142,10 @@ fun ReelReminderApp(
     val cloudPrefs = remember(context) { CloudBackupPrefs(context) }
     val cloudManager = remember(app, cloudPrefs) {
         CloudBackupManager(
-            driveClient = RestDriveAppDataClient { CloudAuthHelper.cachedToken() ?: CloudAuthHelper.authorizeSilently(context) },
+            driveClient = RestDriveAppDataClient(
+                accessTokenProvider = { CloudAuthHelper.cachedToken() ?: CloudAuthHelper.authorizeSilently(context) },
+                onUnauthorized = { stale -> CloudAuthHelper.invalidateAndRefreshSilently(context, stale) }
+            ),
             localData = CloudBackupAndroidDataSource(app),
             stateStore = cloudPrefs
         )

@@ -276,7 +276,7 @@ fun CloudBackupDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Uses the hidden appDataFolder inside your own Google Drive (scope: drive.appdata). No developer server, no public links, no access to your other Drive files.",
+                    text = "Uses the hidden appDataFolder inside your own Google Drive (scope: drive.appdata). No developer server, no public links, no access to your other Drive files. Note: per Google Drive rules, uninstalling this app deletes appDataFolder — keep a local JSON export before uninstalling.",
                     fontSize = 12.sp,
                     color = muteColor,
                     lineHeight = 17.sp
@@ -394,8 +394,11 @@ fun CloudBackupDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .clickable(enabled = !busy) { onSelectVersionForPreview(file, RestoreMode.MERGE) }
+                                        .clickable(enabled = !busy, role = Role.Button) {
+                                            onSelectVersionForPreview(file, RestoreMode.MERGE)
+                                        }
                                         .border(1.dp, if (isDark) DarkEdge else Color(0xFFCFE3E1), RoundedCornerShape(10.dp))
                                         .padding(10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -421,23 +424,27 @@ fun CloudBackupDialog(
                     }
 
                     HorizontalDivider()
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
                             enabled = !busy,
                             onClick = { confirmDisconnect = true },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                         ) {
-                            Text("Disconnect", fontSize = 12.sp, color = inkColor)
+                            Text("Disconnect", fontSize = 13.sp, color = inkColor, fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedButton(
                             enabled = !busy,
                             onClick = { confirmDeleteCloud = true },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                         ) {
-                            Text("Delete cloud backup", fontSize = 11.sp, color = errorInk, fontWeight = FontWeight.SemiBold)
+                            Text("Delete cloud backup", fontSize = 13.sp, color = errorInk, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

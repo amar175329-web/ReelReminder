@@ -53,20 +53,16 @@ object CloudBackupArchive {
                     val size = file.length()
                     if (size <= 0L || size > MAX_SINGLE_COVER_BYTES) return@forEach
                     if (totalBytes + size > MAX_TOTAL_UNCOMPRESSED_BYTES) return@forEach
-                    zos.putNextEntry(ZipEntry(COVERS_DIR_PREFIX + entryName))
-                    file.inputStream().use { input ->
-                        val buf = ByteArray(8192)
-                        var copied = 0L
-                        while (true) {
-                            val read = input.read(buf)
-                            if (read <= 0) break
-                            copied += read
-                            if (copied > MAX_SINGLE_COVER_BYTES) break
-                            zos.write(buf, 0, read)
-                        }
-                        totalBytes += copied
+                    // Buffer with strict upper bound so a file growing mid-read never writes a truncated ZIP entry.
+                    val coverBytes = file.inputStream().use { readBoundedStream(it, MAX_SINGLE_COVER_BYTES) }
+                        ?: return@forEach
+                    if (coverBytes.isEmpty() || totalBytes + coverBytes.size > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                        return@forEach
                     }
+                    zos.putNextEntry(ZipEntry(COVERS_DIR_PREFIX + entryName))
+                    zos.write(coverBytes)
                     zos.closeEntry()
+                    totalBytes += coverBytes.size
                     writtenCovers++
                 }
         }
@@ -118,12 +114,12 @@ object CloudBackupArchive {
         }.getOrNull()
     }
 
-    private fun readBounded(zis: ZipInputStream, maxBytes: Int): ByteArray? {
+    private fun readBoundedStream(input: java.io.InputStream, maxBytes: Int): ByteArray? {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(8192)
         var total = 0
         while (true) {
-            val read = zis.read(buf)
+            val read = input.read(buf)
             if (read <= 0) break
             total += read
             if (total > maxBytes) return null
@@ -131,4 +127,7 @@ object CloudBackupArchive {
         }
         return out.toByteArray()
     }
+
+    private fun readBounded(zis: ZipInputStream, maxBytes: Int): ByteArray? =
+        readBoundedStream(zis, maxBytes)
 }

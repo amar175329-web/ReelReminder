@@ -143,3 +143,28 @@
 - APK SHA-256: `38441a14a6306eaad0680132c24616cb60d0dffd921691da1f9e66416b80595e`.
 - Signature verified (`apksigner verify`): APK Signature Scheme v2 = `true`, RSA 4096-bit, cert SHA-256 = `BD:5A:FE:D8:57:7A:02:22:81:C9:B7:BA:87:3C:B8:DD:92:FA:07:F4:6D:57:1A:61:16:A5:46:46:55:A5:6E:44` (**exact match with `v6.2-rc2`** — updates in place over `v6.2-rc2` without uninstalling!), cert SHA-1 = `F6:8F:2B:1D:DD:48:06:08:9D:ED:65:1C:25:E0:12:14:C3:B0:70:8F`.
 - **NOT RUN:** Physical phone install/smoke tests, live Google Drive OAuth & backup round-trip (waiting on owner's Google Cloud setup), Vercel deploy (not requested).
+
+### Independent Verification & Audit Pass — `v6.3-rc2` (`versionCode = 8`, `versionName = "6.3.1"`)
+- **Round 6 (8 REAL flaws fixed, `130/130` tests, `0` lint errors / 45 warnings):**
+  1. `SyncMergeEngine.kt` — **data corruption/orphan fix:** in `REPLACE` mode or remote category tombstone `MERGE`, a surviving newer local reel whose `categoryId` belonged to a deleted category is now reassigned to a surviving fallback category (never orphaned/invisible).
+  2. `ReelRepository.kt` + `ReelReminderApplication.kt` — **atomicity fix:** injected `TransactionRunner` wired to `database.withTransaction` so `deleteCategory` and `applyMergePlan` commit atomically.
+  3. `CloudBackupAndroidBridge.kt` + `CloudBackupManager.kt` + `CloudBackupArchive.kt` — clean up newly extracted covers if `applyMergePlan` fails, report actual `coversRestored` count (not `unpacked.covers.size`), and buffer covers in `pack()` so a growing file can never write a truncated ZIP entry.
+  4. `DriveAppDataClient.kt` — **official Drive v3 spec compliance:** switch uploads `> 5 MB` from `uploadType=multipart` to `uploadType=resumable` (validating `https://www.googleapis.com/upload/drive/v3/files` `Location` header).
+  5. `DriveAppDataClient.kt` + `CloudBackupManager.kt` — parse Drive `403` `errors[0].reason` so `storageQuotaExceeded`, `userRateLimitExceeded`, and `accessNotConfigured` are NOT misclassified as auth-expired; propagate `transient` flag to WorkManager.
+  6. `CloudAuthHelper.kt` + `DriveAppDataClient.kt` + `CloudBackupWorker.kt` + `ReelReminderApp.kt` — add `invalidateAndRefreshSilently()` + single `401` retry so expired (~1h) in-memory OAuth tokens refresh automatically.
+  7. `CloudBackupManager.kt` + `DriveAppDataClient.kt` — scrub `ya29.` / `Bearer` tokens from `Result.failure(...)` returned by `listVersions()` / `deleteAllCloudBackups()`, and throw `IOException` cleanly if a Drive response omits `id`.
+  8. `CrashLogStore.kt` + `AppViewModel.kt` + `CloudBackupDialog.kt` + `site/privacy.html` + `docs/GOOGLE_CLOUD_BACKUP_SETUP.md` — redact `ya29.` / `Bearer` tokens from crash logs, cancel pending `CloudBackupScheduler` work on `deleteAllData()`, stack `Disconnect` / `Delete cloud backup` buttons full-width, enforce `48.dp` version rows with `Role.Button`, and add Google's documented `appDataFolder` uninstall warning.
+  - Regression suite: `Task3Round6Test.kt` (6 new tests). Fixed `Task3Round3Test.kt` named argument call site.
+- **Round 7 (2 REAL a11y/copy flaws fixed, `130/130` tests, `0` lint errors / 45 warnings):**
+  1. `FloatingNav.kt` — added `heightIn(min = 48.dp)` and `Role.Tab` on `NavTabButton` for accessible bottom-tab targets.
+  2. `values-hi/strings.xml` — aligned `share_no_link` Hindi copy with English HTTPS-only validation message.
+- **Round 8 (clean — 0 important flaws):** Audited every modified line of Round 6/7 (`uploadResumable`, `withTokenRefresh`, `invalidateAndRefreshSilently`, `transactionRunner`, `CloudBackupArchive`, `SyncMergeEngine` orphan guard).
+- **Round 9 (clean — 0 important flaws):** Audited `Theme.kt`, `Color.kt`, `Converters.kt`, `DeletedItemDao.kt`, `WatchLogDao.kt`, `MediaIdCodec.kt`, `TimeUtils.kt`, `DebugVisibilityPolicy.kt`, `AndroidManifest.xml`, `backup_rules.xml`, `data_extraction_rules.xml`, `network_security_config.xml`, and `proguard-rules.pro`. Stopped early after 2 consecutive clean rounds.
+- **Version bumped:** `versionCode = 8`, `versionName = "6.3.1"`.
+- **10x `--rerun-tasks` stability run (2026-12-26 — REAL):** `10/10` passed (`130/130` tests each = **`1,300`** executions, `0` failures, `0` errors, `0` skipped, **0 flaky tests**).
+- **Release Gate — `v6.3-rc2` (`versionCode = 8`, `versionName = "6.3.1"`) — REAL:**
+  - `gitleaks dir -v .`: 76.19 MB scanned, **0 leaks found**.
+  - `lintRelease assembleRelease`: `BUILD SUCCESSFUL in 9m 19s`, **0 lint errors** (45 warnings).
+  - `app-release.apk`: **`2,804,764` bytes**, SHA-256 `cd958f810452fd418536d0e9b03bbdd764b47d34716641689daf540b3aaca19c`.
+  - Signature verified (`apksigner verify`): APK Signature Scheme v2 = `true`, RSA 4096-bit, cert SHA-256 `bd5afed8577a022281c9b7ba873cb8dd92fa07f46d571a6116a5464655a56e44` (**exact same key as `v6.2-rc2` & `v6.3-rc1`** — updates in place without uninstalling!), cert SHA-1 `f68f2b1ddd4806089ded651c25e01214c3b0708f`.
+- **NOT RUN:** Physical phone install/smoke tests; live Google Drive OAuth & backup round-trip (waiting on owner's Google Cloud setup); Vercel deploy.

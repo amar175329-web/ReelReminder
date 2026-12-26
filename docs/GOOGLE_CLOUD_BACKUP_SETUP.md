@@ -47,4 +47,5 @@
 9. Wait ~2–5 minutes for propagation, then on your phone open **ReelReminder → Settings → Private Cloud Backup (Google Drive) → Connect**.
 
 > **Optional (for local debug builds only):** Repeat step 8 with name `ReelReminder Debug`, same package name `com.reelreminder.app`, and your local debug keystore SHA-1 (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
+> **Uninstall warning (official Google Drive `appDataFolder` rule):** Google automatically deletes an app's hidden `appDataFolder` when the user uninstalls the app from their Drive / device. Always export a local JSON backup (**Settings → Data & Privacy → Export JSON**) before uninstalling or switching devices.
 > **Do NOT commit or paste any OAuth client IDs/secrets or tokens in chat.** You only need to confirm `"CLOUD SETUP DONE"` when finished.

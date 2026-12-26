@@ -28,10 +28,10 @@
 | D1 | Website URL opens; Download APK works; SHA-256 matches; privacy page opens | |
 | D2 | Settings > Delete all my data works; Export then Import restores | |
 | D3 | Notifications denied: banner appears and the app does not crash | |
-## v6.3-rc1 (Delete Persistence, Google Drive Backup & Audit Fixes)
+## v6.3-rc2 (Delete Persistence, Private Drive Backup Hardening & Audit)
 | # | Step | Report |
 |---|---|---|
-| E1 | Update in place over `v6.2-rc2` (same release key — do NOT uninstall). Confirm existing reels/collections survive migration v5→v6 | |
+| E1 | Update in place over `v6.2-rc2` or `v6.3-rc1` (same release key — do NOT uninstall). Confirm existing reels/collections survive cleanly | |
 | E2 | Delete a **default** collection (e.g., Morning) and a custom collection. Force-close app, reopen, and reboot phone — confirm both stay deleted | |
 | E3 | Export JSON (or use an older v6.1/v6.2 JSON containing the deleted collection/reel) and Import JSON — confirm deleted collection/reel does NOT come back | |
 | E4 | Delete a reel, tap Undo — confirm it returns with its alarm. Delete another reel and let Undo expire; restart app — confirm it stays deleted | |

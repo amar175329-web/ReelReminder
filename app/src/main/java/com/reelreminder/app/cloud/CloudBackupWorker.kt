@@ -29,9 +29,10 @@ class CloudBackupWorker(
         }
 
         val app = applicationContext as ReelReminderApplication
-        val driveClient = RestDriveAppDataClient {
-            CloudAuthHelper.authorizeSilently(applicationContext)
-        }
+        val driveClient = RestDriveAppDataClient(
+            accessTokenProvider = { CloudAuthHelper.authorizeSilently(applicationContext) },
+            onUnauthorized = { stale -> CloudAuthHelper.invalidateAndRefreshSilently(applicationContext, stale) }
+        )
         val manager = CloudBackupManager(
             driveClient = driveClient,
             localData = CloudBackupAndroidDataSource(app),
