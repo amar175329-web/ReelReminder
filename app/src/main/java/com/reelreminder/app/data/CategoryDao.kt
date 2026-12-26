@@ -19,6 +19,9 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): Category?
 
+    @Query("SELECT * FROM categories WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): Category?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(category: Category): Long
 

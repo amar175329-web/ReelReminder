@@ -106,10 +106,11 @@ fun ReelReminderApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
+    val defaultCategoryId = categories.firstOrNull()?.id ?: 1L
     var showSheet by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var prefillUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    var sheetCategoryId by rememberSaveable { mutableLongStateOf(1L) }
+    var sheetCategoryId by rememberSaveable { mutableLongStateOf(defaultCategoryId) }
     var session by rememberSaveable { mutableIntStateOf(0) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showReminderHealth by rememberSaveable { mutableStateOf(false) }
@@ -160,7 +161,12 @@ fun ReelReminderApp(
                 }.getOrNull()
                 val msg = when {
                     result == null -> "Invalid backup file"
-                    result.skippedDuplicates > 0 -> "Imported ${result.imported} items (${result.skippedDuplicates} duplicate(s) skipped)"
+                    result.skippedDuplicates > 0 || result.skippedDeleted > 0 ->
+                        buildString {
+                            append("Imported ${result.imported} item(s)")
+                            if (result.skippedDuplicates > 0) append(", ${result.skippedDuplicates} duplicate(s) skipped")
+                            if (result.skippedDeleted > 0) append(", ${result.skippedDeleted} deleted item(s) kept deleted")
+                        }
                     else -> "Imported ${result.imported} items"
                 }
                 snackbarHostState.showSnackbar(msg)
@@ -199,7 +205,7 @@ fun ReelReminderApp(
         val url = sharedUrl ?: return@LaunchedEffect
         editingId = null
         prefillUrl = url
-        sheetCategoryId = selectedCategory?.id ?: 1L
+        sheetCategoryId = selectedCategory?.id ?: defaultCategoryId
         session++
         showSheet = true
         viewModel.consumeSharedUrl()
@@ -353,7 +359,7 @@ fun ReelReminderApp(
                         viewModel.dismissClipboardUrl()
                         editingId = null
                         prefillUrl = url
-                        sheetCategoryId = selectedCategory?.id ?: 1L
+                        sheetCategoryId = selectedCategory?.id ?: defaultCategoryId
                         session++
                         showSheet = true
                     },
@@ -372,7 +378,7 @@ fun ReelReminderApp(
                     onOpenAdd = {
                         editingId = null
                         prefillUrl = null
-                        sheetCategoryId = selectedCategory?.id ?: 1L
+                        sheetCategoryId = selectedCategory?.id ?: defaultCategoryId
                         session++
                         showSheet = true
                     },
@@ -416,7 +422,7 @@ fun ReelReminderApp(
             onAddClick = {
                 editingId = null
                 prefillUrl = null
-                sheetCategoryId = selectedCategory?.id ?: 1L
+                sheetCategoryId = selectedCategory?.id ?: defaultCategoryId
                 session++
                 showSheet = true
             },

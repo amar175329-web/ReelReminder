@@ -2,6 +2,7 @@ package com.reelreminder.app.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 @Entity(tableName = "categories")
 data class Category(
@@ -11,14 +12,16 @@ data class Category(
     val gradientStart: String,
     val gradientEnd: String,
     val isDefault: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val syncId: String = UUID.randomUUID().toString(),
+    val updatedAt: Long = System.currentTimeMillis()
 ) {
     companion object {
         val DEFAULT_CATEGORIES = listOf(
-            Category(id = 1L, name = "Morning", gradientStart = "#0e7490", gradientEnd = "#155e75", isDefault = true),
-            Category(id = 2L, name = "Motivation", gradientStart = "#0f766e", gradientEnd = "#134e4a", isDefault = true),
-            Category(id = 3L, name = "Evening", gradientStart = "#2563eb", gradientEnd = "#1e3a8a", isDefault = true),
-            Category(id = 4L, name = "Study", gradientStart = "#047857", gradientEnd = "#064e3b", isDefault = true)
+            Category(id = 1L, name = "Morning", gradientStart = "#0e7490", gradientEnd = "#155e75", isDefault = true, createdAt = 0L, syncId = "default-cat-1", updatedAt = 0L),
+            Category(id = 2L, name = "Motivation", gradientStart = "#0f766e", gradientEnd = "#134e4a", isDefault = true, createdAt = 0L, syncId = "default-cat-2", updatedAt = 0L),
+            Category(id = 3L, name = "Evening", gradientStart = "#2563eb", gradientEnd = "#1e3a8a", isDefault = true, createdAt = 0L, syncId = "default-cat-3", updatedAt = 0L),
+            Category(id = 4L, name = "Study", gradientStart = "#047857", gradientEnd = "#064e3b", isDefault = true, createdAt = 0L, syncId = "default-cat-4", updatedAt = 0L)
         )
 
         val COOL_GRADIENT_PAIRS = listOf(

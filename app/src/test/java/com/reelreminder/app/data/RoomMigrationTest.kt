@@ -177,4 +177,51 @@ class RoomMigrationTest {
             }
         }
     }
+
+    @Test
+    fun migration1To6BackfillsSyncIdsTimestampsAndCreatesDeletedItems() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { conn ->
+            createV1SchemaAndSeed(conn)
+            val supportDb = jdbcSupportDb(conn)
+            AppDatabase.MIGRATION_1_2.migrate(supportDb)
+            AppDatabase.MIGRATION_2_3.migrate(supportDb)
+            AppDatabase.MIGRATION_3_4.migrate(supportDb)
+            AppDatabase.MIGRATION_4_5.migrate(supportDb)
+            // Simulate user deleting default category 1 ("Morning") BEFORE upgrading to v6
+            conn.createStatement().use { st ->
+                st.execute("DELETE FROM `categories` WHERE `id` = 1")
+            }
+            AppDatabase.MIGRATION_5_6.migrate(supportDb)
+
+            // Migration 5->6 must NOT re-seed deleted category 1
+            val remainingCatIds = mutableListOf<Long>()
+            conn.createStatement().use { st ->
+                st.executeQuery("SELECT id, syncId, updatedAt FROM `categories` ORDER BY id").use { rs ->
+                    while (rs.next()) {
+                        remainingCatIds.add(rs.getLong("id"))
+                        assertTrue(rs.getString("syncId").startsWith("default-cat-"))
+                    }
+                }
+            }
+            assertEquals(listOf(2L, 3L, 4L), remainingCatIds)
+
+            // Reel 42 preserved with non-empty syncId and backfilled updatedAt
+            conn.createStatement().use { st ->
+                st.executeQuery("SELECT syncId, updatedAt, createdAt FROM `reels` WHERE id = 42").use { rs ->
+                    assertTrue(rs.next())
+                    assertTrue(rs.getString("syncId").startsWith("reel-"))
+                    assertEquals(rs.getLong("createdAt"), rs.getLong("updatedAt"))
+                }
+            }
+
+            // deleted_items table and index exist
+            val deletedCols = tableColumns(conn, "deleted_items")
+            assertTrue(deletedCols.containsKey("key"))
+            assertTrue(deletedCols.containsKey("entityType"))
+            assertTrue(deletedCols.containsKey("syncId"))
+            assertTrue(deletedCols.containsKey("legacyKey"))
+            assertTrue(deletedCols.containsKey("deletedAt"))
+            assertTrue("index_deleted_items_entityType_legacyKey" in indexNames(conn, "deleted_items"))
+        }
+    }
 }

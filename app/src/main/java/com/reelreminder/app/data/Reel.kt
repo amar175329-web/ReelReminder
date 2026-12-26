@@ -3,6 +3,7 @@ package com.reelreminder.app.data
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 enum class ScheduleType {
     ONCE,
@@ -63,7 +64,9 @@ data class Reel(
     val metaAuthor: String? = null,
     val metaDescription: String? = null,
     val metaThumbnailUrl: String? = null,
-    val metaSource: String? = null
+    val metaSource: String? = null,
+    val syncId: String = UUID.randomUUID().toString(),
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 fun Reel.daySet(): Set<Int> =

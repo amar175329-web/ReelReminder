@@ -13,7 +13,8 @@ class ReelReminderApplication : Application() {
         ReelRepository(
             reelDao = database.reelDao(),
             categoryDao = database.categoryDao(),
-            watchLogDao = database.watchLogDao()
+            watchLogDao = database.watchLogDao(),
+            deletedItemDao = database.deletedItemDao()
         )
     }
 

@@ -12,18 +12,21 @@
 </head>
 <body>
   <h1>Privacy Policy — ReelReminder</h1>
-  <p><strong>Effective date:</strong> 2026-11-28</p>
-  <h2>1. Local-Only Storage</h2>
-  <p>ReelReminder is a local-only Android app. All saved Instagram reel links, notes, collections, watch logs, and optional user-picked cover images are stored exclusively on your device. We operate no backend servers and collect no accounts, analytics, or personal data.</p>
-  <h2>2. Permissions Used</h2>
+  <p><strong>Effective date:</strong> 2026-12-26</p>
+  <h2>1. Local-First Storage &amp; Optional Private Cloud Backup</h2>
+  <p>ReelReminder is a local-first Android app. All saved links (Instagram, YouTube, X, Pinterest, or other HTTPS links), notes, collections, watch logs, deletion markers, and optional user-picked cover images are stored on your device. We operate no backend servers and collect no accounts, analytics, or personal data.</p>
+  <p>If you choose to connect Google Drive backup, ReelReminder stores up to 5 versioned backup archives (including your saved links, notes, collections, watch history, deletion markers, and cover images) exclusively inside the hidden <strong>appDataFolder</strong> of your own Google Drive using the non-sensitive <code>drive.appdata</code> scope. No developer server receives this data, no public links are created, and other apps cannot read it.</p>
+  <h2>2. Permissions &amp; Network Usage</h2>
   <ul>
-    <li><strong>Notifications (POST_NOTIFICATIONS):</strong> Used solely to display your scheduled reel reminders.</li>
+    <li><strong>Notifications (POST_NOTIFICATIONS):</strong> Used solely to display your scheduled reminders.</li>
     <li><strong>Exact Alarms (SCHEDULE_EXACT_ALARM):</strong> Used to fire reminders on time.</li>
-    <li><strong>Internet (INTERNET):</strong> Used only when you open the optional in-app Instagram embed player. No background network calls or scraping are performed.</li>
+    <li><strong>Internet (INTERNET):</strong> Used only for (a) optional official public oEmbed metadata previews (YouTube, X, Pinterest — no HTML scraping), (b) the optional in-app Instagram embed player, and (c) optional Google Drive <code>appDataFolder</code> backup/restore when you explicitly connect your Google account.</li>
     <li><strong>Photo Picker:</strong> Optional cover images are picked via Android's system Photo Picker without broad storage permissions.</li>
   </ul>
-  <h2>3. Data Deletion &amp; Backup</h2>
-  <p>You can export or import your local data as JSON, or wipe all local reels, covers, watch history, alarms, and WebView cache at any time via <strong>Settings &gt; Data &amp; Privacy &gt; Delete all my data</strong>.</p>
+  <h2>3. Data Deletion &amp; Backup Controls</h2>
+  <p>You can export or import your local data as JSON, export portable HTML bookmarks, or wipe all local reels, covers, watch history, alarms, and WebView cache at any time via <strong>Settings &gt; Data &amp; Privacy &gt; Delete all my data</strong>.</p>
+  <p>For Google Drive backup, you can disconnect your account (revoking access) or delete all cloud backup versions inside <code>appDataFolder</code> at any time via <strong>Settings &gt; Private Cloud Backup &gt; Delete cloud backup</strong>.</p>
+  <p>ReelReminder's use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
   <p><a href="index.html">← Back to ReelReminder</a></p>
 </body>
 </html>

@@ -56,6 +56,7 @@ data class ScheduleUiState(
     val endAfterCount: Int = 5,
     val paused: Boolean = false,
     val createdAt: Long? = null,
+    val syncId: String? = null,
     val originalUrl: String? = null,
     val firedCount: Int = 0,
     val metaTitle: String? = null,
@@ -128,6 +129,7 @@ class ScheduleViewModel(
                     endAfterCount = (reel.endAfterCount ?: 5).coerceAtLeast(1),
                     paused = reel.paused,
                     createdAt = reel.createdAt,
+                    syncId = reel.syncId,
                     originalUrl = reel.url,
                     firedCount = reel.firedCount,
                     metaTitle = reel.metaTitle,
@@ -366,11 +368,16 @@ class ScheduleViewModel(
                     originalCanonicalUrl = current.originalUrl,
                     newCanonicalUrl = canonicalUrl
                 )
+                val validCategories = repository.getAllCategories()
+                val safeCategoryId = validCategories.firstOrNull { it.id == current.categoryId }?.id
+                    ?: validCategories.firstOrNull()?.id
+                    ?: current.categoryId
+                val nowMillis = System.currentTimeMillis()
                 val reel = Reel(
                     id = current.reelId ?: 0L,
                     url = canonicalUrl,
                     note = current.note.trim(),
-                    categoryId = current.categoryId,
+                    categoryId = safeCategoryId,
                     scheduleType = current.type,
                     time = TimeUtils.formatTimeValue(current.hour, current.minute),
                     daysOfWeek = if (current.type == ScheduleType.WEEKLY) {
@@ -381,7 +388,7 @@ class ScheduleViewModel(
                     nextTriggerAt = next ?: 0L,
                     done = false,
                     paused = false,
-                    createdAt = current.createdAt ?: System.currentTimeMillis(),
+                    createdAt = current.createdAt ?: nowMillis,
                     repeatInterval = current.repeatInterval.coerceAtLeast(1),
                     repeatUnit = current.repeatUnit,
                     endType = current.endType,
@@ -394,11 +401,13 @@ class ScheduleViewModel(
                     metaAuthor = if (keepMeta) current.metaAuthor else null,
                     metaDescription = if (keepMeta) current.metaDescription else null,
                     metaThumbnailUrl = if (keepMeta) current.metaThumbnailUrl else null,
-                    metaSource = if (keepMeta) current.metaSource else null
+                    metaSource = if (keepMeta) current.metaSource else null,
+                    syncId = current.syncId ?: java.util.UUID.randomUUID().toString(),
+                    updatedAt = nowMillis
                 )
 
                 val savedId = if (current.reelId == null) {
-                    repository.insert(reel)
+                    repository.saveReelByUser(reel)
                 } else {
                     repository.update(reel)
                     current.reelId

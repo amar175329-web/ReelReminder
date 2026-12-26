@@ -12,15 +12,17 @@ import com.reelreminder.app.data.Reel
 import com.reelreminder.app.notifications.NotificationHelper
 import com.reelreminder.app.ui.components.AppTab
 import com.reelreminder.app.util.BackupCodec
+import com.reelreminder.app.util.BackupWatchLog
 import com.reelreminder.app.util.CoverStorage
-import com.reelreminder.app.util.DuplicateDetector
 import com.reelreminder.app.util.LinkParser
 import com.reelreminder.app.util.NetscapeBookmarkExporter
 import com.reelreminder.app.util.NextTriggerCalculator
 import com.reelreminder.app.util.ReelLifecycleLogic
+import com.reelreminder.app.util.RestoreMode
 import com.reelreminder.app.util.ShareDiagnosticsStore
 import com.reelreminder.app.util.StreakCalculator
 import com.reelreminder.app.util.StreakStats
+import com.reelreminder.app.util.SyncMergeEngine
 import com.reelreminder.app.util.TodayGrouping
 import java.time.Instant
 import java.time.LocalDate
@@ -47,7 +49,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val categories: StateFlow<List<Category>> = repository.categories.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = Category.DEFAULT_CATEGORIES
+        initialValue = emptyList()
     )
 
     val streakStats: StateFlow<StreakStats> = repository.watchLogs
@@ -198,10 +200,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         CoverStorage.deleteFile(path)
     }
 
-    /** Issue 13: Restore deleted reel on Undo and reschedule its alarm. */
+    /** Issue 13: Restore deleted reel on Undo, clear its tombstone, and reschedule its alarm. */
     fun restoreReel(reel: Reel) {
         viewModelScope.launch {
-            val id = repository.insert(reel)
+            val id = repository.restoreReel(reel)
             val restored = repository.get(id) ?: return@launch
             if (!restored.done && !restored.paused && restored.remindEnabled && restored.nextTriggerAt > System.currentTimeMillis()) {
                 scheduler.schedule(restored, restored.nextTriggerAt)
@@ -211,12 +213,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun createDebugReelWithoutLink() {
         viewModelScope.launch {
+            val fallbackCatId = repository.getAllCategories().firstOrNull()?.id ?: 1L
             val nextTrigger = Instant.now().plusSeconds(3600).toEpochMilli()
             repository.insert(
                 Reel(
                     url = "",
                     note = "Debug reel (no link)",
-                    categoryId = 1L,
+                    categoryId = fallbackCatId,
                     nextTriggerAt = nextTrigger
                 )
             )
@@ -235,7 +238,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 gradientEnd = end,
                 isDefault = false
             )
-            repository.insertCategory(newCat)
+            repository.createCategoryByUser(newCat)
         }
     }
 
@@ -286,9 +289,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun exportBackupJson(): String {
+        val allReels = repository.getAllReels()
+        val syncIdByReelId = allReels.associate { it.id to it.syncId }
+        val watchLogs = repository.getAllWatchLogs().mapNotNull { w ->
+            val sid = syncIdByReelId[w.reelId] ?: return@mapNotNull null
+            BackupWatchLog(reelSyncId = sid, watchedAt = w.watchedAt)
+        }
         return BackupCodec.encode(
             categories = repository.getAllCategories(),
-            reels = repository.getAllReels()
+            reels = allReels,
+            deletedItems = repository.getAllDeletedItems(),
+            watchLogs = watchLogs
         )
     }
 
@@ -299,47 +310,53 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    data class BackupImportResult(val imported: Int, val skippedDuplicates: Int)
+    data class BackupImportResult(
+        val imported: Int,
+        val skippedDuplicates: Int,
+        val skippedDeleted: Int = 0
+    )
 
     suspend fun importBackupJson(json: String): BackupImportResult? {
         val payload = BackupCodec.decode(json) ?: return null
-        val existingCats = repository.getAllCategories().toMutableList()
-        val catIdMap = mutableMapOf<Long, Long>()
-
-        payload.categories.forEach { cat ->
-            val matchByName = existingCats.firstOrNull { it.name.equals(cat.name, ignoreCase = true) }
-            val matchById = existingCats.firstOrNull { it.id == cat.id }
-            when {
-                matchByName != null -> catIdMap[cat.id] = matchByName.id
-                matchById != null -> {
-                    val newId = repository.insertCategory(cat.copy(id = 0L))
-                    catIdMap[cat.id] = newId
-                    existingCats.add(cat.copy(id = newId))
-                }
-                else -> {
-                    val newId = repository.insertCategory(cat)
-                    catIdMap[cat.id] = newId
-                    existingCats.add(cat.copy(id = newId))
-                }
-            }
-        }
-
-        val fallbackCatId = existingCats.firstOrNull()?.id ?: 1L
-        val deduped = DuplicateDetector.filterNonDuplicates(
-            importedReels = payload.reels,
-            existingReels = repository.getAllReels()
+        val plan = SyncMergeEngine.plan(
+            mode = RestoreMode.MERGE,
+            localCategories = repository.getAllCategories(),
+            localReels = repository.getAllReels(),
+            localTombstones = repository.getAllDeletedItems(),
+            incomingCategories = payload.categories,
+            incomingReels = payload.reels,
+            incomingTombstones = payload.deletedItems
         )
-        var count = 0
-        deduped.uniqueReels.forEach { reel ->
-            val mappedCategoryId = catIdMap[reel.categoryId] ?: fallbackCatId
-            val id = repository.insert(reel.copy(id = 0L, categoryId = mappedCategoryId))
-            val saved = repository.get(id)
-            if (saved != null && !saved.done && !saved.paused && saved.remindEnabled && saved.nextTriggerAt > System.currentTimeMillis()) {
+        val applied = repository.applyMergePlan(plan)
+        applied.deletedReels.forEach { reel ->
+            scheduler.cancel(reel.id)
+            NotificationHelper.cancel(app, reel.id)
+            CoverStorage.deleteFile(reel.coverUri)
+        }
+        val now = System.currentTimeMillis()
+        applied.insertedOrUpdatedReels.forEach { saved ->
+            scheduler.cancel(saved.id)
+            if (!saved.done && !saved.paused && saved.remindEnabled && saved.nextTriggerAt > now) {
                 scheduler.schedule(saved, saved.nextTriggerAt)
             }
-            count++
         }
-        return BackupImportResult(imported = count, skippedDuplicates = deduped.skippedCount)
+        if (payload.watchLogs.isNotEmpty()) {
+            val reelIdBySyncId = repository.getAllReels().associate { it.syncId to it.id }
+            val logs = payload.watchLogs.mapNotNull { wl ->
+                val rid = reelIdBySyncId[wl.reelSyncId] ?: return@mapNotNull null
+                com.reelreminder.app.data.WatchLog(reelId = rid, watchedAt = wl.watchedAt)
+            }
+            repository.insertWatchLogs(logs)
+        }
+        val sel = _selectedCategory.value
+        if (sel != null && repository.getCategory(sel.id) == null) {
+            _selectedCategory.value = null
+        }
+        return BackupImportResult(
+            imported = applied.preview.reelsToAdd + applied.preview.reelsToUpdate,
+            skippedDuplicates = applied.preview.duplicatesSkipped,
+            skippedDeleted = applied.preview.deletedSkipped
+        )
     }
 
     fun rescheduleAll() {

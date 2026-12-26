@@ -118,14 +118,18 @@ fun VaultView(
     var renamingCategory by remember { mutableStateOf<Category?>(null) }
     var deletingCategory by remember { mutableStateOf<Category?>(null) }
 
-    if (selectedCategory != null) {
+    val liveSelectedCategory = selectedCategory?.let { sel ->
+        categories.firstOrNull { it.id == sel.id }
+    }
+
+    if (liveSelectedCategory != null) {
         CategoryDetailView(
-            category = selectedCategory,
-            reels = reels.filter { it.categoryId == selectedCategory.id },
+            category = liveSelectedCategory,
+            reels = reels.filter { it.categoryId == liveSelectedCategory.id },
             canDeleteCollection = categories.size > 1,
             onBack = { onSelectCategory(null) },
-            onRenameCollection = { renamingCategory = selectedCategory },
-            onDeleteCollection = { deletingCategory = selectedCategory },
+            onRenameCollection = { renamingCategory = liveSelectedCategory },
+            onDeleteCollection = { deletingCategory = liveSelectedCategory },
             onPlayReel = onPlayReel,
             onPreviewReel = onPreviewReel,
             onToggleDone = onToggleDone,

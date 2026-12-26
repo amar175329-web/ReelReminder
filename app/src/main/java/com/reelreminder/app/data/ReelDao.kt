@@ -33,6 +33,9 @@ interface ReelDao {
     @Query("SELECT * FROM reels WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): Reel?
 
+    @Query("SELECT * FROM reels WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): Reel?
+
     @Query("SELECT * FROM reels WHERE done = 0 AND paused = 0 AND remindEnabled = 1")
     suspend fun getActive(): List<Reel>
 
@@ -45,14 +48,14 @@ interface ReelDao {
     @Delete
     suspend fun delete(reel: Reel)
 
-    @Query("UPDATE reels SET paused = :paused WHERE id = :id")
-    suspend fun setPaused(id: Long, paused: Boolean)
+    @Query("UPDATE reels SET paused = :paused, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setPaused(id: Long, paused: Boolean, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("UPDATE reels SET done = :done, nextTriggerAt = :nextTriggerAt WHERE id = :id")
-    suspend fun setDone(id: Long, done: Boolean, nextTriggerAt: Long)
+    @Query("UPDATE reels SET done = :done, nextTriggerAt = :nextTriggerAt, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setDone(id: Long, done: Boolean, nextTriggerAt: Long, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("UPDATE reels SET nextTriggerAt = :nextTriggerAt WHERE id = :id")
-    suspend fun updateNextTrigger(id: Long, nextTriggerAt: Long)
+    @Query("UPDATE reels SET nextTriggerAt = :nextTriggerAt, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateNextTrigger(id: Long, nextTriggerAt: Long, updatedAt: Long = System.currentTimeMillis())
 
     @Query(
         """
@@ -61,7 +64,8 @@ interface ReelDao {
             metaAuthor = :author,
             metaDescription = :description,
             metaThumbnailUrl = :thumbnailUrl,
-            metaSource = :source
+            metaSource = :source,
+            updatedAt = :updatedAt
         WHERE id = :id
         """
     )
@@ -71,11 +75,12 @@ interface ReelDao {
         author: String?,
         description: String?,
         thumbnailUrl: String?,
-        source: String?
+        source: String?,
+        updatedAt: Long = System.currentTimeMillis()
     )
 
-    @Query("UPDATE reels SET categoryId = :newCategoryId WHERE categoryId = :oldCategoryId")
-    suspend fun reassignCategory(oldCategoryId: Long, newCategoryId: Long)
+    @Query("UPDATE reels SET categoryId = :newCategoryId, updatedAt = :updatedAt WHERE categoryId = :oldCategoryId")
+    suspend fun reassignCategory(oldCategoryId: Long, newCategoryId: Long, updatedAt: Long = System.currentTimeMillis())
 
     @Query("DELETE FROM reels WHERE categoryId = :categoryId")
     suspend fun deleteByCategory(categoryId: Long)

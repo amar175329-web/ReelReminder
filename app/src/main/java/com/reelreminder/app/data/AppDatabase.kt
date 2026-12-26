@@ -7,13 +7,10 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 @Database(
-    entities = [Reel::class, Category::class, WatchLog::class],
-    version = 5,
+    entities = [Reel::class, Category::class, WatchLog::class, DeletedItem::class],
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -21,6 +18,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reelDao(): ReelDao
     abstract fun categoryDao(): CategoryDao
     abstract fun watchLogDao(): WatchLogDao
+    abstract fun deletedItemDao(): DeletedItemDao
 
     companion object {
         @Volatile
@@ -88,6 +86,61 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `categories` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `categories` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `categories` SET `syncId` = 'default-cat-' || `id` WHERE `syncId` = '' AND `isDefault` = 1 AND `id` IN (1, 2, 3, 4)")
+                db.execSQL("UPDATE `categories` SET `syncId` = 'cat-' || lower(hex(randomblob(16))) WHERE `syncId` = ''")
+                db.execSQL("UPDATE `categories` SET `updatedAt` = `createdAt` WHERE `updatedAt` = 0")
+
+                db.execSQL("ALTER TABLE `reels` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `reels` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `reels` SET `syncId` = 'reel-' || lower(hex(randomblob(16))) WHERE `syncId` = ''")
+                db.execSQL("UPDATE `reels` SET `updatedAt` = `createdAt` WHERE `updatedAt` = 0")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `deleted_items` (
+                        `key` TEXT NOT NULL,
+                        `entityType` TEXT NOT NULL,
+                        `syncId` TEXT NOT NULL,
+                        `legacyKey` TEXT,
+                        `deletedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`key`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_deleted_items_entityType_legacyKey` ON `deleted_items` (`entityType`, `legacyKey`)")
+            }
+        }
+
+        /**
+         * Seeds initial default categories synchronously on FIRST database creation only.
+         * Never call this from onOpen() — deleted default collections must stay deleted.
+         */
+        fun seedDefaultCategories(db: SupportSQLiteDatabase) {
+            Category.DEFAULT_CATEGORIES.forEach { cat ->
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO `categories`
+                    (`id`, `name`, `gradientStart`, `gradientEnd`, `isDefault`, `createdAt`, `syncId`, `updatedAt`)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """.trimIndent(),
+                    arrayOf<Any>(
+                        cat.id,
+                        cat.name,
+                        cat.gradientStart,
+                        cat.gradientEnd,
+                        if (cat.isDefault) 1 else 0,
+                        cat.createdAt,
+                        cat.syncId,
+                        cat.updatedAt
+                    )
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -95,20 +148,11 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "reelreminder.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
-                            CoroutineScope(Dispatchers.IO).launch {
-                                getInstance(context).categoryDao().insertAll(Category.DEFAULT_CATEGORIES)
-                            }
-                        }
-
-                        override fun onOpen(db: SupportSQLiteDatabase) {
-                            super.onOpen(db)
-                            CoroutineScope(Dispatchers.IO).launch {
-                                getInstance(context).categoryDao().insertAll(Category.DEFAULT_CATEGORIES)
-                            }
+                            seedDefaultCategories(db)
                         }
                     })
                     .build()
