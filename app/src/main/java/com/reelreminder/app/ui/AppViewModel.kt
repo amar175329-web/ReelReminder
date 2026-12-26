@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.reelreminder.app.ReelReminderApplication
 import com.reelreminder.app.alarm.AlarmScheduler
+import com.reelreminder.app.cloud.CloudBackupScheduler
 import com.reelreminder.app.data.Category
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.notifications.NotificationHelper
@@ -161,6 +162,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     triggerAt = transition.newNextTriggerAt
                 )
             }
+            CloudBackupScheduler.enqueueIfEnabled(app)
         }
     }
 
@@ -185,6 +187,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _uiMessage.value = "Time already passed — edit to pick a new time."
                 }
             }
+            CloudBackupScheduler.enqueueIfEnabled(app)
         }
     }
 
@@ -193,6 +196,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             scheduler.cancel(reel.id)
             NotificationHelper.cancel(app, reel.id)
             repository.delete(reel)
+            CloudBackupScheduler.enqueueIfEnabled(app)
         }
     }
 
@@ -208,6 +212,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (!restored.done && !restored.paused && restored.remindEnabled && restored.nextTriggerAt > System.currentTimeMillis()) {
                 scheduler.schedule(restored, restored.nextTriggerAt)
             }
+            CloudBackupScheduler.enqueueIfEnabled(app)
         }
     }
 
@@ -239,6 +244,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 isDefault = false
             )
             repository.createCategoryByUser(newCat)
+            CloudBackupScheduler.enqueueIfEnabled(app)
         }
     }
 
@@ -248,6 +254,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (_selectedCategory.value?.id == category.id) {
                     _selectedCategory.value = category.copy(name = newName.trim())
                 }
+                CloudBackupScheduler.enqueueIfEnabled(app)
             }
         }
     }
@@ -269,6 +276,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (_selectedCategory.value?.id == category.id) {
                     _selectedCategory.value = null
                 }
+                CloudBackupScheduler.enqueueIfEnabled(app)
             }
         }
     }
@@ -352,6 +360,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (sel != null && repository.getCategory(sel.id) == null) {
             _selectedCategory.value = null
         }
+        CloudBackupScheduler.enqueueIfEnabled(app)
         return BackupImportResult(
             imported = applied.preview.reelsToAdd + applied.preview.reelsToUpdate,
             skippedDuplicates = applied.preview.duplicatesSkipped,

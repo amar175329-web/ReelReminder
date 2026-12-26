@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.reelreminder.app.ReelReminderApplication
 import com.reelreminder.app.alarm.AlarmScheduler
+import com.reelreminder.app.cloud.CloudBackupScheduler
 import com.reelreminder.app.data.EndType
 import com.reelreminder.app.data.Reel
 import com.reelreminder.app.data.ReelRepository
@@ -76,7 +77,8 @@ data class ScheduleUiState(
 
 class ScheduleViewModel(
     private val repository: ReelRepository,
-    private val scheduler: AlarmScheduler
+    private val scheduler: AlarmScheduler,
+    private val onDataChanged: () -> Unit = {}
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ScheduleUiState())
@@ -431,6 +433,7 @@ class ScheduleViewModel(
                         needsExactAlarm = saved.remindEnabled && !scheduler.canScheduleExact()
                     )
                 }
+                onDataChanged()
 
                 // Issue 37: Fetch optional preview metadata from official public oEmbed (never blocks save).
                 val urlForMeta = saved.url
@@ -533,7 +536,8 @@ class ScheduleViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return ScheduleViewModel(
                 repository = app.repository,
-                scheduler = AlarmScheduler(app)
+                scheduler = AlarmScheduler(app),
+                onDataChanged = { CloudBackupScheduler.enqueueIfEnabled(app) }
             ) as T
         }
     }

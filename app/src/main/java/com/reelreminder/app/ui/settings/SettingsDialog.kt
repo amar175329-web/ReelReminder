@@ -57,6 +57,7 @@ fun SettingsDialog(
     onSelectMethod: (OpenMethod) -> Unit,
     onCreateReelWithoutLink: () -> Unit,
     onOpenReminderHealth: () -> Unit,
+    onOpenCloudBackup: () -> Unit,
     onExportBackup: () -> Unit,
     onExportHtmlBookmarks: () -> Unit,
     onImportBackup: () -> Unit,
@@ -153,6 +154,23 @@ fun SettingsDialog(
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                Text(
+                    text = "Your reels, notes, and covers stay on this device. Optional Google Drive backup uses only the hidden appDataFolder in your own account (no developer server, no public links). Optional oEmbed previews fetch public metadata from YouTube/X/Pinterest only.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 15.sp
+                )
+                OutlinedButton(
+                    onClick = onOpenCloudBackup,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Private cloud backup (Google Drive)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentInk
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)

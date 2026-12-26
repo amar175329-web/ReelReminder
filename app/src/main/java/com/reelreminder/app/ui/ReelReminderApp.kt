@@ -1,8 +1,10 @@
 package com.reelreminder.app.ui
 
+import android.app.Activity
 import android.webkit.WebStorage
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -58,6 +60,18 @@ import com.reelreminder.app.ui.home.TodayView
 import com.reelreminder.app.ui.player.PlayerScreen
 import com.reelreminder.app.ui.schedule.AddReelSheet
 import com.reelreminder.app.ui.schedule.ScheduleViewModel
+import com.reelreminder.app.cloud.CloudAuthHelper
+import com.reelreminder.app.cloud.CloudAuthOutcome
+import com.reelreminder.app.cloud.CloudBackupAndroidDataSource
+import com.reelreminder.app.cloud.CloudBackupManager
+import com.reelreminder.app.cloud.CloudBackupOutcome
+import com.reelreminder.app.cloud.CloudBackupPrefs
+import com.reelreminder.app.cloud.CloudBackupScheduler
+import com.reelreminder.app.cloud.CloudRestoreOutcome
+import com.reelreminder.app.cloud.CloudRestorePreview
+import com.reelreminder.app.cloud.DriveBackupFile
+import com.reelreminder.app.cloud.RestDriveAppDataClient
+import com.reelreminder.app.ui.settings.CloudBackupDialog
 import com.reelreminder.app.ui.settings.ReminderHealthDialog
 import com.reelreminder.app.ui.settings.SettingsDialog
 import com.reelreminder.app.ui.stats.StatsDialog
@@ -73,7 +87,9 @@ import com.reelreminder.app.util.DebugPrefs
 import com.reelreminder.app.util.OpenMethod
 import com.reelreminder.app.util.OpenResult
 import com.reelreminder.app.util.ReelOpener
+import com.reelreminder.app.util.RestoreMode
 import com.reelreminder.app.util.ShareDiagnosticsStore
+import com.reelreminder.app.util.SyncMergeEngine
 import com.reelreminder.app.util.TapAction
 import com.reelreminder.app.util.TodayGrouping
 import kotlinx.coroutines.launch
@@ -113,6 +129,7 @@ fun ReelReminderApp(
     var sheetCategoryId by rememberSaveable { mutableLongStateOf(defaultCategoryId) }
     var session by rememberSaveable { mutableIntStateOf(0) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showCloudBackup by rememberSaveable { mutableStateOf(false) }
     var showReminderHealth by rememberSaveable { mutableStateOf(false) }
     var showStats by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteAll by rememberSaveable { mutableStateOf(false) }
@@ -121,6 +138,43 @@ fun ReelReminderApp(
     var debugToolsVisible by remember { mutableStateOf(DebugPrefs.isDebugUnlocked(context)) }
     var activePlayerReelId by rememberSaveable { mutableStateOf<Long?>(null) }
     var activePlayerReel by remember { mutableStateOf<Reel?>(null) }
+
+    val cloudPrefs = remember(context) { CloudBackupPrefs(context) }
+    val cloudManager = remember(app, cloudPrefs) {
+        CloudBackupManager(
+            driveClient = RestDriveAppDataClient { CloudAuthHelper.cachedToken() ?: CloudAuthHelper.authorizeSilently(context) },
+            localData = CloudBackupAndroidDataSource(app),
+            stateStore = cloudPrefs
+        )
+    }
+    var cloudStatus by remember { mutableStateOf(cloudPrefs.load()) }
+    var cloudBusy by remember { mutableStateOf(false) }
+    var cloudVersions by remember { mutableStateOf<List<DriveBackupFile>>(emptyList()) }
+    var cloudShowingVersions by remember { mutableStateOf(false) }
+    var cloudRestorePreview by remember { mutableStateOf<CloudRestorePreview?>(null) }
+
+    val cloudAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val extracted = CloudAuthHelper.extractTokenFromIntent(context, result.data)
+            if (extracted.isSuccess) {
+                cloudPrefs.setConnected(true)
+                cloudStatus = cloudPrefs.load()
+                CloudBackupScheduler.enqueueIfEnabled(context)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Google Drive connected")
+                }
+            } else {
+                val msg = extracted.exceptionOrNull()?.message ?: "Authorization failed"
+                cloudPrefs.save(cloudPrefs.load().copy(lastError = msg))
+                cloudStatus = cloudPrefs.load()
+            }
+        } else {
+            cloudPrefs.save(cloudPrefs.load().copy(lastError = "Google sign-in cancelled."))
+            cloudStatus = cloudPrefs.load()
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -297,9 +351,13 @@ fun ReelReminderApp(
         }
     }
 
-    BackHandler(enabled = activePlayerReelId != null || showSettings || showReminderHealth || showStats || selectedCategory != null || showSheet) {
+    BackHandler(enabled = activePlayerReelId != null || showCloudBackup || showSettings || showReminderHealth || showStats || selectedCategory != null || showSheet) {
         when {
             showReminderHealth -> showReminderHealth = false
+            showCloudBackup -> {
+                if (cloudRestorePreview != null) cloudRestorePreview = null
+                else showCloudBackup = false
+            }
             showSettings -> showSettings = false
             showStats -> showStats = false
             activePlayerReelId != null -> activePlayerReelId = null
@@ -551,6 +609,13 @@ fun ReelReminderApp(
                 showSettings = false
                 showReminderHealth = true
             },
+            onOpenCloudBackup = {
+                showSettings = false
+                cloudStatus = cloudPrefs.load()
+                cloudShowingVersions = false
+                cloudRestorePreview = null
+                showCloudBackup = true
+            },
             onExportBackup = {
                 showSettings = false
                 exportLauncher.launch("reelreminder-backup.json")
@@ -568,6 +633,156 @@ fun ReelReminderApp(
                 confirmDeleteAll = true
             },
             onDismiss = { showSettings = false }
+        )
+    }
+
+    if (showCloudBackup) {
+        CloudBackupDialog(
+            status = cloudStatus,
+            busy = cloudBusy,
+            versions = cloudVersions,
+            showingVersions = cloudShowingVersions,
+            restorePreview = cloudRestorePreview,
+            onConnect = {
+                cloudBusy = true
+                coroutineScope.launch {
+                    when (val auth = CloudAuthHelper.authorize(context)) {
+                        is CloudAuthOutcome.Authorized -> {
+                            cloudPrefs.setConnected(true)
+                            cloudStatus = cloudPrefs.load()
+                            CloudBackupScheduler.enqueueIfEnabled(context)
+                            snackbarHostState.showSnackbar("Google Drive connected")
+                        }
+                        is CloudAuthOutcome.NeedsConsent -> {
+                            runCatching {
+                                val req = IntentSenderRequest.Builder(auth.pendingIntent.intentSender).build()
+                                cloudAuthLauncher.launch(req)
+                            }.onFailure {
+                                cloudPrefs.save(cloudPrefs.load().copy(lastError = "Unable to open Google consent screen."))
+                                cloudStatus = cloudPrefs.load()
+                            }
+                        }
+                        is CloudAuthOutcome.Failed -> {
+                            cloudPrefs.save(cloudPrefs.load().copy(lastError = auth.message))
+                            cloudStatus = cloudPrefs.load()
+                        }
+                    }
+                    cloudBusy = false
+                }
+            },
+            onDisconnect = {
+                cloudBusy = true
+                coroutineScope.launch {
+                    CloudAuthHelper.disconnect(context)
+                    cloudVersions = emptyList()
+                    cloudShowingVersions = false
+                    cloudRestorePreview = null
+                    cloudStatus = cloudPrefs.load()
+                    cloudBusy = false
+                    snackbarHostState.showSnackbar("Google Drive disconnected")
+                }
+            },
+            onToggleAutoBackup = { enabled ->
+                cloudPrefs.setAutoBackupEnabled(enabled)
+                cloudStatus = cloudPrefs.load()
+                if (enabled) CloudBackupScheduler.enqueueIfEnabled(context)
+                else CloudBackupScheduler.cancel(context)
+            },
+            onBackupNow = {
+                cloudBusy = true
+                coroutineScope.launch {
+                    val outcome = cloudManager.backupNow()
+                    cloudStatus = cloudPrefs.load()
+                    cloudBusy = false
+                    val msg = when (outcome) {
+                        is CloudBackupOutcome.Uploaded -> "Cloud backup saved (${outcome.coversPacked} cover(s), ${outcome.versionCount}/5 versions)"
+                        is CloudBackupOutcome.SkippedEmpty -> outcome.reason
+                        is CloudBackupOutcome.AuthExpired -> outcome.message
+                        is CloudBackupOutcome.Failed -> outcome.message
+                    }
+                    snackbarHostState.showSnackbar(msg)
+                }
+            },
+            onLoadVersions = {
+                cloudBusy = true
+                coroutineScope.launch {
+                    val res = cloudManager.listVersions()
+                    cloudVersions = res.getOrDefault(emptyList())
+                    cloudShowingVersions = true
+                    cloudStatus = cloudPrefs.load()
+                    cloudBusy = false
+                }
+            },
+            onSelectVersionForPreview = { file, mode ->
+                val existing = cloudRestorePreview
+                if (existing != null && existing.file.id == file.id) {
+                    coroutineScope.launch {
+                        val localCats = app.repository.getAllCategories()
+                        val localReels = app.repository.getAllReels()
+                        val localDeleted = app.repository.getAllDeletedItems()
+                        val replanned = SyncMergeEngine.plan(
+                            mode = mode,
+                            localCategories = localCats,
+                            localReels = localReels,
+                            localTombstones = localDeleted,
+                            incomingCategories = existing.unpacked.payload.categories,
+                            incomingReels = existing.unpacked.payload.reels,
+                            incomingTombstones = existing.unpacked.payload.deletedItems,
+                            coversIncluded = existing.unpacked.covers.size
+                        )
+                        cloudRestorePreview = existing.copy(preview = replanned.preview)
+                    }
+                } else {
+                    cloudBusy = true
+                    coroutineScope.launch {
+                        val res = cloudManager.previewRestore(file, mode)
+                        cloudStatus = cloudPrefs.load()
+                        cloudRestorePreview = res.getOrNull()
+                        cloudBusy = false
+                        res.exceptionOrNull()?.let { err ->
+                            snackbarHostState.showSnackbar(err.message ?: "Could not preview backup")
+                        }
+                    }
+                }
+            },
+            onConfirmRestore = { previewObj, mode ->
+                cloudBusy = true
+                coroutineScope.launch {
+                    val outcome = cloudManager.applyRestore(previewObj.unpacked, mode)
+                    cloudStatus = cloudPrefs.load()
+                    cloudRestorePreview = null
+                    cloudBusy = false
+                    val msg = when (outcome) {
+                        is CloudRestoreOutcome.Restored -> {
+                            val p = outcome.applied.preview
+                            "Restored: +${p.reelsToAdd} reel(s), ${p.duplicatesSkipped} duplicate(s) skipped, ${p.deletedSkipped} deleted kept deleted"
+                        }
+                        is CloudRestoreOutcome.AuthExpired -> outcome.message
+                        is CloudRestoreOutcome.Failed -> outcome.message
+                    }
+                    snackbarHostState.showSnackbar(msg)
+                }
+            },
+            onDismissPreview = { cloudRestorePreview = null },
+            onDeleteCloudBackup = {
+                cloudBusy = true
+                coroutineScope.launch {
+                    val res = cloudManager.deleteAllCloudBackups()
+                    cloudVersions = emptyList()
+                    cloudShowingVersions = false
+                    cloudStatus = cloudPrefs.load()
+                    cloudBusy = false
+                    val msg = res.fold(
+                        onSuccess = { n -> "Deleted $n cloud backup version(s)" },
+                        onFailure = { e -> e.message ?: "Could not delete cloud backups" }
+                    )
+                    snackbarHostState.showSnackbar(msg)
+                }
+            },
+            onDismiss = {
+                cloudRestorePreview = null
+                showCloudBackup = false
+            }
         )
     }
 

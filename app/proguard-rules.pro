@@ -33,3 +33,6 @@
 -keep public class * extends android.webkit.WebViewClient {
     public *;
 }
+
+# WorkManager: keep our CoroutineWorker constructor for reflection instantiation.
+-keep class com.reelreminder.app.cloud.CloudBackupWorker { *; }

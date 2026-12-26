@@ -7,6 +7,7 @@ import android.util.Log
 import android.widget.Toast
 import com.reelreminder.app.R
 import com.reelreminder.app.ReelReminderApplication
+import com.reelreminder.app.cloud.CloudBackupScheduler
 import com.reelreminder.app.notifications.NotificationHelper
 import com.reelreminder.app.util.ReelLifecycleLogic
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             )
                         }
                         NotificationHelper.cancel(context, reelId)
+                        CloudBackupScheduler.enqueueIfEnabled(app)
                     }
                 }
             } catch (throwable: Throwable) {
