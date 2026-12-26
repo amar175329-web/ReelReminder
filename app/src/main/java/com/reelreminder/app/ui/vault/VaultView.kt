@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -594,9 +595,11 @@ private fun CategoryDetailView(
         ) {
             Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .glass(shape = CircleShape, isDark = isDark)
                     .clickable(role = Role.Button, onClick = onBack)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1044,18 +1047,24 @@ private fun VaultFilterControls(
                 val selected = status == option
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (selected) activeBg else chipBg)
-                        .border(1.dp, if (selected) activeBg else edgeColor, CircleShape)
-                        .clickable { onStatusChange(option) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClick = { onStatusChange(option) }),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = option.label,
-                        color = if (selected) Color.White else inkColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) activeBg else chipBg)
+                            .border(1.dp, if (selected) activeBg else edgeColor, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = option.label,
+                            color = if (selected) Color.White else inkColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
             if (availablePlatforms.size > 1) {
@@ -1063,18 +1072,24 @@ private fun VaultFilterControls(
                     val selected = selectedPlatform == plat
                     Box(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (selected) inkColor else chipBg)
-                            .border(1.dp, if (selected) inkColor else edgeColor, CircleShape)
-                            .clickable { onPlatformChange(if (selected) null else plat) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button, onClick = { onPlatformChange(if (selected) null else plat) }),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = plat.label,
-                            color = if (selected) (if (isDark) DarkB2 else Color.White) else muteColor,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (selected) inkColor else chipBg)
+                                .border(1.dp, if (selected) inkColor else edgeColor, CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = plat.label,
+                                color = if (selected) (if (isDark) DarkB2 else Color.White) else muteColor,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }

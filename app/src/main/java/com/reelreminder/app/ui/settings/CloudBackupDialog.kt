@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -35,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +66,7 @@ fun CloudBackupDialog(
     busy: Boolean,
     versions: List<DriveBackupFile>,
     showingVersions: Boolean,
+    versionsLoadFailed: Boolean = false,
     restorePreview: CloudRestorePreview?,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
@@ -116,29 +121,33 @@ fun CloudBackupDialog(
                     )
                     HorizontalDivider()
                     Text("Restore mode", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    RestoreMode.entries.forEach { mode ->
-                        val label = when (mode) {
-                            RestoreMode.MERGE -> "Merge (keep local items, add missing)"
-                            RestoreMode.REPLACE -> "Replace local library with this backup"
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedRestoreMode = mode
-                                    onSelectVersionForPreview(restorePreview.file, mode)
-                                }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedRestoreMode == mode,
-                                onClick = {
-                                    selectedRestoreMode = mode
-                                    onSelectVersionForPreview(restorePreview.file, mode)
-                                }
-                            )
-                            Text(label, fontSize = 13.sp, color = inkColor)
+                    Column(modifier = Modifier.selectableGroup()) {
+                        RestoreMode.entries.forEach { mode ->
+                            val label = when (mode) {
+                                RestoreMode.MERGE -> "Merge (keep local items, add missing)"
+                                RestoreMode.REPLACE -> "Replace local library with this backup"
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .selectable(
+                                        selected = selectedRestoreMode == mode,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            selectedRestoreMode = mode
+                                            onSelectVersionForPreview(restorePreview.file, mode)
+                                        }
+                                    )
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedRestoreMode == mode,
+                                    onClick = null
+                                )
+                                Text(label, fontSize = 13.sp, color = inkColor, modifier = Modifier.padding(start = 8.dp))
+                            }
                         }
                     }
                     HorizontalDivider()
@@ -370,7 +379,14 @@ fun CloudBackupDialog(
 
                     if (showingVersions) {
                         HorizontalDivider()
-                        if (versions.isEmpty()) {
+                        if (versionsLoadFailed) {
+                            Text(
+                                text = "Could not load backup versions. Check connection or tap Connect again.",
+                                fontSize = 12.sp,
+                                color = errorInk,
+                                fontWeight = FontWeight.Medium
+                            )
+                        } else if (versions.isEmpty()) {
                             Text("No cloud backup versions found yet.", fontSize = 12.sp, color = muteColor)
                         } else {
                             Text("Choose a version to preview:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = inkColor)

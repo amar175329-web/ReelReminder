@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.reelreminder.app.ReelReminderApplication
+import com.reelreminder.app.cloud.CloudBackupScheduler
 import com.reelreminder.app.data.ScheduleType
 import com.reelreminder.app.notifications.NotificationHelper
 import com.reelreminder.app.util.NextTriggerCalculator
@@ -51,6 +52,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     ScheduleType.ONCE -> {
                         // Issue 30: Firing a one-time reminder does NOT count as watched.
                         app.repository.markFiredOnce(reel.id)
+                        CloudBackupScheduler.enqueueIfEnabled(app)
                     }
 
                     ScheduleType.DAILY,
@@ -76,6 +78,7 @@ class AlarmReceiver : BroadcastReceiver() {
                         } else {
                             app.repository.update(updatedReel.copy(done = true, nextTriggerAt = 0L))
                         }
+                        CloudBackupScheduler.enqueueIfEnabled(app)
                     }
                 }
             } catch (throwable: Throwable) {

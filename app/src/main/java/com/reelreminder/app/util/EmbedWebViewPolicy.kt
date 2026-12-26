@@ -18,13 +18,14 @@ object EmbedWebViewPolicy {
 
     private val EMBED_PATH_REGEX = Regex("""^/reel/[A-Za-z0-9_-]{5,}/embed/?$""")
 
-    /** Returns true only for HTTPS URLs on allowlisted Instagram/Meta CDN hosts. */
+    /** Returns true only for HTTPS URLs without userinfo on allowlisted Instagram/Meta CDN hosts. */
     fun isAllowedNavigationUrl(rawUrl: String?): Boolean {
         if (rawUrl.isNullOrBlank()) return false
         return runCatching {
             val uri = URI(rawUrl.trim())
+            if (!uri.rawUserInfo.isNullOrEmpty()) return false
             val scheme = uri.scheme?.lowercase() ?: return false
-            val host = uri.host?.lowercase() ?: return false
+            val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
             if (scheme != "https") return false
             host in ALLOWED_EXACT_HOSTS ||
                 host.endsWith(".cdninstagram.com") ||
@@ -32,13 +33,14 @@ object EmbedWebViewPolicy {
         }.getOrDefault(false)
     }
 
-    /** Returns true only for canonical HTTPS Instagram reel embed URLs. */
+    /** Returns true only for canonical HTTPS Instagram reel embed URLs without userinfo. */
     fun isAllowedInitialEmbedUrl(rawUrl: String?): Boolean {
         if (rawUrl.isNullOrBlank()) return false
         return runCatching {
             val uri = URI(rawUrl.trim())
+            if (!uri.rawUserInfo.isNullOrEmpty()) return false
             val scheme = uri.scheme?.lowercase() ?: return false
-            val host = uri.host?.lowercase() ?: return false
+            val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
             val path = uri.rawPath ?: return false
             scheme == "https" &&
                 (host == "www.instagram.com" || host == "instagram.com") &&

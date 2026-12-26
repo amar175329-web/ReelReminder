@@ -71,7 +71,9 @@ object OEmbedParser {
         if (candidate.isEmpty()) return null
         return runCatching {
             val uri = URI(candidate)
-            if (uri.scheme?.lowercase() == "https" && !uri.host.isNullOrBlank()) {
+            if (!uri.rawUserInfo.isNullOrEmpty()) return null
+            val host = uri.host?.lowercase()?.trimEnd('.') ?: return null
+            if (uri.scheme?.lowercase() == "https" && LinkParser.isSafePublicHost(host)) {
                 uri.toASCIIString()
             } else {
                 null

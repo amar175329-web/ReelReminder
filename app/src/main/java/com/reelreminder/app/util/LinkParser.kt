@@ -114,7 +114,7 @@ object LinkParser {
     fun detectPlatform(rawUrl: String?): LinkPlatform =
         parse(rawUrl)?.platform ?: LinkPlatform.WEB
 
-    private fun isSafePublicHost(host: String): Boolean {
+    internal fun isSafePublicHost(host: String): Boolean {
         if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false
         if (!host.contains('.')) return false
         // Reject IPv6 loopback/bracketed literals
@@ -158,6 +158,7 @@ object LinkParser {
         val queryPart = if (keptParams.isNotEmpty()) "?$keptParams" else ""
         val pathPart = uri.rawPath.orEmpty()
         val portPart = if (uri.port > 0 && uri.port != 443) ":${uri.port}" else ""
-        return "https://${uri.host}$portPart$pathPart$queryPart"
+        val lowerHost = uri.host?.lowercase()?.trimEnd('.').orEmpty()
+        return "https://$lowerHost$portPart$pathPart$queryPart"
     }
 }

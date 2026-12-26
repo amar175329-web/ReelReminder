@@ -117,14 +117,18 @@ object SyncMergeEngine {
         val matchedLocalCatIds = mutableSetOf<Long>()
         val seenIncomingCatNames = mutableSetOf<String>()
         val seenIncomingCatSyncIds = mutableSetOf<String>()
+        val resolvedKeyBySyncId = mutableMapOf<String, String>()
+        val resolvedKeyByName = mutableMapOf<String, String>()
 
         survivingIncomingCategories.forEach { incoming ->
             val normName = DeletedItem.normalizeCategoryKey(incoming.name).orEmpty()
             val sid = incoming.syncId.ifBlank { "import-cat-${normName.ifEmpty { incoming.id.toString() }}" }
             if (sid in seenIncomingCatSyncIds || (normName.isNotEmpty() && normName in seenIncomingCatNames)) {
                 duplicatesSkipped++
-                val existingKey = normName.ifEmpty { sid }
-                incomingCatKeyById[incoming.id] = "name:$existingKey"
+                val existingKey = resolvedKeyBySyncId[sid]
+                    ?: resolvedKeyByName[normName]
+                    ?: "name:${normName.ifEmpty { sid }}"
+                incomingCatKeyById[incoming.id] = existingKey
                 return@forEach
             }
             seenIncomingCatSyncIds.add(sid)
@@ -138,7 +142,10 @@ object SyncMergeEngine {
 
             if (localMatch != null) {
                 matchedLocalCatIds.add(localMatch.id)
-                incomingCatKeyById[incoming.id] = "local:${localMatch.id}"
+                val targetKey = "local:${localMatch.id}"
+                incomingCatKeyById[incoming.id] = targetKey
+                resolvedKeyBySyncId[sid] = targetKey
+                if (normName.isNotEmpty()) resolvedKeyByName[normName] = targetKey
                 if (incoming.updatedAt > localMatch.updatedAt) {
                     categoriesToUpdate.add(
                         localMatch.copy(
@@ -156,7 +163,10 @@ object SyncMergeEngine {
                     syncId = sid
                 )
                 categoriesToInsert.add(prepared)
-                incomingCatKeyById[incoming.id] = "sync:$sid"
+                val targetKey = "sync:$sid"
+                incomingCatKeyById[incoming.id] = targetKey
+                resolvedKeyBySyncId[sid] = targetKey
+                if (normName.isNotEmpty()) resolvedKeyByName[normName] = targetKey
             }
         }
 

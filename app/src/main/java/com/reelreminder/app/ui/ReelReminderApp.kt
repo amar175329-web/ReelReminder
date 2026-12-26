@@ -151,6 +151,7 @@ fun ReelReminderApp(
     var cloudBusy by remember { mutableStateOf(false) }
     var cloudVersions by remember { mutableStateOf<List<DriveBackupFile>>(emptyList()) }
     var cloudShowingVersions by remember { mutableStateOf(false) }
+    var cloudVersionsLoadFailed by remember { mutableStateOf(false) }
     var cloudRestorePreview by remember { mutableStateOf<CloudRestorePreview?>(null) }
 
     val cloudAuthLauncher = rememberLauncherForActivityResult(
@@ -619,6 +620,7 @@ fun ReelReminderApp(
                 showSettings = false
                 cloudStatus = cloudPrefs.load()
                 cloudShowingVersions = false
+                cloudVersionsLoadFailed = false
                 cloudRestorePreview = null
                 showCloudBackup = true
             },
@@ -648,6 +650,7 @@ fun ReelReminderApp(
             busy = cloudBusy,
             versions = cloudVersions,
             showingVersions = cloudShowingVersions,
+            versionsLoadFailed = cloudVersionsLoadFailed,
             restorePreview = cloudRestorePreview,
             onConnect = {
                 cloudBusy = true
@@ -713,6 +716,7 @@ fun ReelReminderApp(
                 cloudBusy = true
                 coroutineScope.launch {
                     val res = cloudManager.listVersions()
+                    cloudVersionsLoadFailed = res.isFailure
                     cloudVersions = res.getOrDefault(emptyList())
                     cloudShowingVersions = true
                     cloudStatus = cloudPrefs.load()
@@ -776,6 +780,7 @@ fun ReelReminderApp(
                     val res = cloudManager.deleteAllCloudBackups()
                     cloudVersions = emptyList()
                     cloudShowingVersions = false
+                    cloudVersionsLoadFailed = false
                     cloudStatus = cloudPrefs.load()
                     cloudBusy = false
                     val msg = res.fold(
