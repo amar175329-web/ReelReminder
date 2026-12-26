@@ -30,8 +30,9 @@ object UrlExtractor {
         if (candidate.isEmpty() || candidate.any { it.isWhitespace() }) return false
         return runCatching {
             val uri = URI(candidate)
+            if (!uri.rawUserInfo.isNullOrEmpty()) return false
             val scheme = uri.scheme?.lowercase()
-            val host = uri.host?.lowercase()
+            val host = uri.host?.lowercase()?.trimEnd('.')
             val path = uri.rawPath ?: uri.path ?: ""
             scheme == "https" &&
                 host != null &&

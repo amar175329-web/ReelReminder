@@ -180,13 +180,19 @@ class RestDriveAppDataClient(
         return result.sortedByDescending { it.createdTimeMillis }
     }
 
-    private fun parseSingleFile(obj: JSONObject): DriveBackupFile {
+    internal fun parseSingleFile(obj: JSONObject): DriveBackupFile {
+        val name = obj.optString("name", "")
         val createdRaw = obj.optString("createdTime", "")
-        val createdMillis = runCatching { Instant.parse(createdRaw).toEpochMilli() }.getOrDefault(0L)
+        val parsedCreated = runCatching { Instant.parse(createdRaw).toEpochMilli() }.getOrDefault(0L)
+        val fallbackFromName = if (parsedCreated <= 0L && name.startsWith(BACKUP_PREFIX)) {
+            name.removePrefix(BACKUP_PREFIX).removeSuffix(".zip").toLongOrNull() ?: 0L
+        } else {
+            0L
+        }
         return DriveBackupFile(
             id = obj.getString("id"),
-            name = obj.optString("name", ""),
-            createdTimeMillis = createdMillis,
+            name = name,
+            createdTimeMillis = if (parsedCreated > 0L) parsedCreated else fallbackFromName,
             sizeBytes = obj.optString("size", "0").toLongOrNull() ?: 0L
         )
     }

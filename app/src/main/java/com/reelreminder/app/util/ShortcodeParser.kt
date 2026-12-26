@@ -15,8 +15,8 @@ object ShortcodeParser {
     private val urlRegex = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
     private const val trailingPunctuation = ".,)]};:!?\"'…"
     private val hostRegex = Regex("""^(?:www\.)?instagram\.com$""", RegexOption.IGNORE_CASE)
-    private val shortcodeRegex = Regex(
-        """instagram\.com/(?:reel|reels|p|tv)/([A-Za-z0-9_-]{5,})""",
+    private val shortcodePathRegex = Regex(
+        """^/(?:reel|reels|p|tv)/([A-Za-z0-9_-]{5,})(?:/embed)?/?$""",
         RegexOption.IGNORE_CASE
     )
 
@@ -25,12 +25,14 @@ object ShortcodeParser {
         if (candidate.isEmpty() || candidate.any { it.isWhitespace() }) return null
         return runCatching {
             val uri = URI(candidate)
+            if (!uri.rawUserInfo.isNullOrEmpty()) return null
             val scheme = uri.scheme?.lowercase()
-            val host = uri.host?.lowercase()
+            val host = uri.host?.lowercase()?.trimEnd('.')
+            val path = uri.rawPath.orEmpty()
             if (scheme != "https" || host == null || !hostRegex.matches(host)) {
                 return null
             }
-            val match = shortcodeRegex.find(candidate) ?: return null
+            val match = shortcodePathRegex.find(path) ?: return null
             val shortcode = match.groupValues[1]
             ParsedInstagramReel(
                 shortcode = shortcode,
