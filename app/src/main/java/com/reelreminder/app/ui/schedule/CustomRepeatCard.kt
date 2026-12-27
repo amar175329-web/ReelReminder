@@ -53,6 +53,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -165,6 +166,9 @@ fun CustomRepeatCard(
     var showSpecificDatePicker by remember { mutableStateOf(false) }
     var showAddTimePicker by remember { mutableStateOf(false) }
     var compoundExpanded by remember { mutableStateOf(state.useCompoundInterval) }
+    LaunchedEffect(state.useCompoundInterval) {
+        if (state.useCompoundInterval) compoundExpanded = true
+    }
 
     Column(
         modifier = Modifier
@@ -466,7 +470,7 @@ fun CustomRepeatCard(
                         if (state.repeatUnit != RepeatUnit.WEEKS) {
                             SmallPill(
                                 "Any day",
-                                state.selectedDays.isEmpty(),
+                                !state.customWeekdayFilterEnabled || state.selectedDays.isEmpty(),
                                 sheetBg,
                                 inkColor
                             ) { onSetWeekdaysPreset(emptySet()) }
@@ -625,6 +629,11 @@ fun CustomRepeatCard(
                     }
                 }
                 if (state.specificDates.isNotEmpty()) {
+                    Text(
+                        text = "Specific dates override the Repeat Every interval.",
+                        fontSize = 11.sp,
+                        color = muteColor
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)

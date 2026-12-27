@@ -1,9 +1,20 @@
 # STATUS
 
-## ReelReminder v6.4.0 Status — Universal Repeat Scheduler (2026-12-27)
+## ReelReminder v6.4.1-rc1 Status — Universal Repeat Scheduler Bugfix Pass (2026-12-27)
 - **Known-good rollback tags:** `pre-v6` at `21e3e81` and `reminder-zero-backup` at `d156360` (`v6.3-rc2`, **REAL**).
-- **Active branch:** `feat/universal-repeat-scheduler` (branched from `v6/work` at `d156360`; `main` untouched; `v6/work` untouched; Vercel production untouched; published as pre-release `v6.4.0-rc1`).
-- **Universal Repeat Scheduler (DB v6 → v7, REAL):**
+- **Active branch:** `feat/universal-repeat-scheduler` (branched from `v6/work` at `d156360`; `main` untouched; `v6/work` untouched; Vercel production untouched; published as pre-release `v6.4.1-rc1`).
+- **Bugfix Pass (`v6.4.1-rc1`, `versionCode = 10`, REAL):**
+  - Reproduced 7 failing cases first in `ScheduleBugAuditTest`, then added 5 more tests for `ScheduleStateLogic` (`12/12` passing now).
+  - Fixed critical weekday-leak bug: new reminders no longer pre-select today's weekday for non-weekly `CUSTOM` rules (`SECONDS`/`MINUTES`/`HOURS`/`DAYS`/compound); switching away from `WEEKLY`/`WEEKS` clears stale weekdays (`customWeekdayFilterEnabled` gate).
+  - Fixed blank compound interval fields (`""` now parses as `0` instead of `-1`), stale `timesOfDay`/`ordinalWeekdays` leaks when switching modes, quick-chip timezone (`timezoneId` instead of device zone), `AFTER_COUNT` preview `firedCount` on unchanged series, and `advancedExpanded`/`customTab` defaults when editing existing reminders.
+  - Fixed `RecurrenceCalculator.previousOccurrence()` (`DAYS` weekday filter, `RESTART_WINDOW` weekday filter & `endDate`, and `AFTER_COUNT > 100` truncation), `ScheduleValidator` (`specificDates` interval bypass + clearer `NO_OCCURRENCE` message), `SchedulePreviewGenerator` (compound weekday filter + cleaner `DAYS` wording), and `ReelLifecycleLogic.onToggleDone()` (elapsed/sub-minute `from = now`).
+  - Fixed `CustomRepeatCard` (`compoundExpanded` sync, `Specific dates` override hint, `"Any day"` active indicator), `AddReelSheet` (loading spinner while editing loads), `ReelReminderApp` (`repeatOnLifecycle(STARTED)` for sub-minute ticker), and `AppViewModel` (pass `lastOccurrenceAt` to `scheduler.schedule`).
+- **Verification (`v6.4.1-rc1`, `versionCode = 10`, `versionName = "6.4.1"`, REAL):**
+  - `testDebugUnitTest`: **37 suites, 167/167 tests passed** (`0` failures, `0` errors, `0` skipped; includes `ScheduleBugAuditTest` 12 tests).
+  - `lintRelease`: **0 errors** (46 warnings; **0 issues** in all target files).
+  - `gitleaks dir -v .`: **0 leaks** (79.45 MB scanned).
+  - Signed `app-release.apk`: **`2,886,712` bytes**, SHA-256 `281eea03ffb8fe52733acbff235c007dd3bdf6b1883923e043ff45ebfa09bfbc` (same RSA-4096 key — updates in place over `v6.2-rc2`–`v6.4.0-rc1`).
+- **Universal Repeat Scheduler baseline (`v6.4.0-rc1` at `a826cf6`, REAL):**
   - Added `app/src/main/java/com/reelreminder/app/schedule/` (`RecurrenceRule`, `RecurrenceCodec`, `RecurrenceCalculator`, `CalendarRuleEvaluator`, `ScheduleValidator`, `SchedulePreviewGenerator`, `PlatformCapabilityChecker`) and `app/src/main/java/com/reelreminder/app/ui/schedule/CustomRepeatCard.kt`.
   - Supports `SECONDS` to `DECADES` intervals, compound intervals (`Hrs`/`Min`/`Sec`), calendar rules (weekdays, monthly specific/ordinal/last-day patterns, month selection, leap-day & missing-day policies, specific dates, multiple times of day), time windows (including overnight windows & `ANCHOR`/`RESTART_WINDOW` modes), exclusions (dates, date ranges, weekdays), IANA timezone picker, `NEVER`/`ON_DATE`/`AFTER_COUNT` end conditions, missed-occurrence policies (`CATCH_UP_ONE`, `SKIP`, `CATCH_UP_ALL_SAFE` rolled up into 1 notification showing missed count), single-date skip on edit, live natural-language preview, and honest Android delivery capability banner.
   - Upgraded Room DB `version = 6` → `7` (`MIGRATION_6_7`: `recurrenceRuleJson`, `startAnchorAt`, `startZoneId`, `lastOccurrenceAt`, with `startAnchorAt` backfill from `nextTriggerAt`). Updated `BackupCodec` for round-trip export/import with backwards compatibility.

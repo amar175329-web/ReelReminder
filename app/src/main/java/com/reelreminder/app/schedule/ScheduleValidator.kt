@@ -113,31 +113,34 @@ object ScheduleValidator {
             return ScheduleValidationResult(errors)
         }
 
-        // Validate raw interval input if supplied (so zero/negative/empty/overflow are caught honestly)
-        if (rule.compoundInterval != null) {
-            val c = rule.compoundInterval
-            if (c.hours < 0 || c.minutes < 0 || c.seconds < 0 || c.totalSeconds() <= 0L) {
-                errors.add(
-                    ValidationError(
-                        ValidationField.COMPOUND,
-                        "Compound interval must be at least 1 second with non-negative fields."
+        // Validate raw interval input if supplied (unless specificDates override the interval)
+        val usesSpecificDates = rule.calendar.specificDates.isNotEmpty()
+        if (!usesSpecificDates) {
+            if (rule.compoundInterval != null) {
+                val c = rule.compoundInterval
+                if (c.hours < 0 || c.minutes < 0 || c.seconds < 0 || c.totalSeconds() <= 0L) {
+                    errors.add(
+                        ValidationError(
+                            ValidationField.COMPOUND,
+                            "Compound interval must be at least 1 second with non-negative fields."
+                        )
                     )
-                )
-            }
-        } else if (rawIntervalText != null) {
-            val (_, err) = parseAndValidateInterval(rawIntervalText, rule.intervalUnit)
-            if (err != null) errors.add(err)
-        } else {
-            val max = RecurrenceRule.maxIntervalFor(rule.intervalUnit)
-            if (rule.intervalValue <= 0) {
-                errors.add(ValidationError(ValidationField.INTERVAL, "Interval must be at least 1."))
-            } else if (rule.intervalValue > max) {
-                errors.add(
-                    ValidationError(
-                        ValidationField.INTERVAL,
-                        "Maximum for ${rule.intervalUnit.label.lowercase()} is $max."
+                }
+            } else if (rawIntervalText != null) {
+                val (_, err) = parseAndValidateInterval(rawIntervalText, rule.intervalUnit)
+                if (err != null) errors.add(err)
+            } else {
+                val max = RecurrenceRule.maxIntervalFor(rule.intervalUnit)
+                if (rule.intervalValue <= 0) {
+                    errors.add(ValidationError(ValidationField.INTERVAL, "Interval must be at least 1."))
+                } else if (rule.intervalValue > max) {
+                    errors.add(
+                        ValidationError(
+                            ValidationField.INTERVAL,
+                            "Maximum for ${rule.intervalUnit.label.lowercase()} is $max."
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -270,7 +273,7 @@ object ScheduleValidator {
                 errors.add(
                     ValidationError(
                         ValidationField.NO_OCCURRENCE,
-                        "No future occurrence matches these rules before the end condition. Adjust dates, exclusions, or time window."
+                        "No future occurrence matches these rules between the start date and end condition. Adjust start date, dates, exclusions, or time window."
                     )
                 )
             }

@@ -107,3 +107,20 @@
   - `gitleaks dir -v .`: scanned 79.07 MB, `no leaks found`.
   - `adb`: not installed on build server (physical device tests `F1–F8` and `E1–E8` are `NOT RUN`).
 - **Label:** REAL (code, unit tests, lintRelease, signed release APK, apksigner, aapt2, gitleaks) | NOT RUN (physical phone tests, instrumented `androidTest`, live Drive OAuth round-trip, GitHub Release publish, Vercel deploy)
+
+## Universal Repeat Scheduler Bugfix Pass — v6.4.1-rc1 (`feat/universal-repeat-scheduler`)
+- **Commands:**
+  1. `./gradlew --no-daemon testDebugUnitTest --tests "com.reelreminder.app.schedule.ScheduleBugAuditTest"` (before fixes: 7/7 failed)
+  2. `./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease`
+  3. `apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk`
+  4. `tools/aapt2/aapt2 dump badging app/build/outputs/apk/release/app-release.apk`
+  5. `gitleaks dir -v .`
+- **Date:** 2026-12-27
+- **Output summary:**
+  - `testDebugUnitTest`: 37 suites, 167/167 passed, 0 failures, 0 errors, 0 skipped (including `ScheduleBugAuditTest` 12/12).
+  - `lintRelease`: 0 errors, 46 warnings, 0 issues across all target files.
+  - `assembleRelease`: `BUILD SUCCESSFUL in 15m 41s`; `app-release.apk` = `2,886,712` bytes, SHA-256 `281eea03ffb8fe52733acbff235c007dd3bdf6b1883923e043ff45ebfa09bfbc`.
+  - `apksigner`: APK Signature Scheme v2 `Verifies`, RSA-4096, SHA-256 `bd5afed8577a022281c9b7ba873cb8dd92fa07f46d571a6116a5464655a56e44`, SHA-1 `f68f2b1ddd4806089ded651c25e01214c3b0708f`.
+  - `aapt2 dump badging`: `package: name='com.reelreminder.app' versionCode='10' versionName='6.4.1' minSdkVersion='26' targetSdkVersion='36'`.
+  - `gitleaks dir -v .`: 79.45 MB scanned, `no leaks found`.
+- **Label:** REAL (bug reproduction, fixes, unit tests, lintRelease, signed APK, gitleaks) | NOT RUN (physical phone tests, instrumented `androidTest`, live Drive OAuth round-trip, Vercel deploy)

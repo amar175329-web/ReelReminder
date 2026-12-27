@@ -100,7 +100,10 @@ object ReelLifecycleLogic {
                 shouldCancelAlarm = false
             )
         }
-        val next = NextTriggerCalculator.nextAfter(reel = reel, from = now.plusSeconds(1), zone = zone)
+        val effectiveZone = com.reelreminder.app.schedule.RecurrenceRule.resolveZone(reel, fallback = zone)
+        val rule = com.reelreminder.app.schedule.RecurrenceRule.fromReel(reel, defaultZone = effectiveZone)
+        val after = if (rule.usesElapsedTime()) now else now.plusSeconds(1)
+        val next = NextTriggerCalculator.nextAfter(reel = reel, from = after, zone = effectiveZone)
         return if (next > now.toEpochMilli()) {
             DoneTransitionResult(
                 newDone = false,

@@ -78,6 +78,7 @@ data class ScheduleUiState(
     val minute: Int = 0,
     val second: Int = 0,
     val selectedDays: Set<Int> = emptySet(),
+    val customWeekdayFilterEnabled: Boolean = false,
     val customTab: CustomRepeatTab = CustomRepeatTab.REPEAT_EVERY,
     val repeatInterval: Int = 1,
     val repeatIntervalText: String = "1",
@@ -188,6 +189,21 @@ class ScheduleViewModel(
                 val effectiveEndType = if (reel.scheduleType == ScheduleType.ONCE) EndType.NEVER else rule.end.type
                 val effectiveEndCount = (rule.end.count ?: reel.endAfterCount ?: 5).coerceAtLeast(1)
 
+                val hasActiveAdvanced = rule.timeWindow != null ||
+                    rule.excludedDates.isNotEmpty() ||
+                    rule.excludedDateRanges.isNotEmpty() ||
+                    rule.excludedWeekdays.isNotEmpty() ||
+                    rule.missedPolicy != MissedOccurrencePolicy.CATCH_UP_ONE ||
+                    zone.id != ZoneId.systemDefault().id
+                val opensOnRepeatOn = reel.scheduleType == ScheduleType.CUSTOM && (
+                    rule.calendar.specificDates.isNotEmpty() ||
+                        rule.calendar.ordinalWeekdays.isNotEmpty() ||
+                        (rule.calendar.monthlyPattern != null && rule.calendar.monthlyPattern != MonthlyPatternType.SPECIFIC_DAYS)
+                    )
+                val hasCustomWeekdayFilter = reel.scheduleType == ScheduleType.CUSTOM &&
+                    rule.intervalUnit != RepeatUnit.WEEKS &&
+                    rule.calendar.weekdays.isNotEmpty()
+
                 val loaded = ScheduleUiState(
                     loading = false,
                     reelId = reel.id,
@@ -203,6 +219,8 @@ class ScheduleViewModel(
                     minute = parsedTime.minute,
                     second = parsedTime.second,
                     selectedDays = rule.calendar.weekdays.toSet(),
+                    customWeekdayFilterEnabled = hasCustomWeekdayFilter,
+                    customTab = if (opensOnRepeatOn) CustomRepeatTab.REPEAT_ON else CustomRepeatTab.REPEAT_EVERY,
                     repeatInterval = rule.intervalValue.coerceAtLeast(1),
                     repeatIntervalText = rule.intervalValue.coerceAtLeast(1).toString(),
                     repeatUnit = rule.intervalUnit,
@@ -221,6 +239,7 @@ class ScheduleViewModel(
                     leapDayPolicy = rule.calendar.leapDayPolicy,
                     specificDates = rule.calendar.specificDates,
                     timesOfDay = rule.calendar.timesOfDay,
+                    advancedExpanded = hasActiveAdvanced,
                     timeWindowEnabled = rule.timeWindow != null,
                     timeWindowStart = rule.timeWindow?.startTime ?: "09:00",
                     timeWindowEnd = rule.timeWindow?.endTime ?: "17:00",
@@ -261,7 +280,8 @@ class ScheduleViewModel(
                     hour = default.hour,
                     minute = default.minute,
                     second = 0,
-                    selectedDays = setOf(defDate.dayOfWeek.value),
+                    selectedDays = emptySet(),
+                    customWeekdayFilterEnabled = false,
                     monthDays = setOf(defDate.dayOfMonth),
                     selectedMonths = setOf(defDate.monthValue),
                     ordinalWeekday = defDate.dayOfWeek.value,
@@ -330,15 +350,24 @@ class ScheduleViewModel(
 
     fun updateType(type: ScheduleType) {
         _state.update { current ->
+            if (current.type == type) return@update current
             val startDate = TimeUtils.utcMillisToLocalDate(current.dateUtcMillis)
+            val leavingCustom = current.type == ScheduleType.CUSTOM && type != ScheduleType.CUSTOM
+            val nextSelectedDays = when {
+                type == ScheduleType.WEEKLY -> current.selectedDays.ifEmpty { setOf(startDate.dayOfWeek.value) }
+                type == ScheduleType.CUSTOM && current.repeatUnit == RepeatUnit.WEEKS ->
+                    current.selectedDays.ifEmpty { setOf(startDate.dayOfWeek.value) }
+                type == ScheduleType.CUSTOM -> emptySet()
+                else -> emptySet()
+            }
             current.copy(
                 type = type,
                 noDaysSelected = false,
-                selectedDays = if ((type == ScheduleType.WEEKLY || (type == ScheduleType.CUSTOM && current.repeatUnit == RepeatUnit.WEEKS)) && current.selectedDays.isEmpty()) {
-                    setOf(startDate.dayOfWeek.value)
-                } else {
-                    current.selectedDays
-                },
+                selectedDays = nextSelectedDays,
+                customWeekdayFilterEnabled = false,
+                timesOfDay = if (leavingCustom) emptyList() else current.timesOfDay,
+                specificDates = if (leavingCustom) emptyList() else current.specificDates,
+                useCompoundInterval = if (leavingCustom) false else current.useCompoundInterval,
                 monthDays = if (current.monthDays.isEmpty()) setOf(startDate.dayOfMonth) else current.monthDays,
                 selectedMonths = if (current.selectedMonths.isEmpty()) setOf(startDate.monthValue) else current.selectedMonths,
                 isDirty = true
@@ -385,9 +414,9 @@ class ScheduleViewModel(
     }
 
     fun applyQuickInOneHour() {
-        val target = LocalDateTime.now(ZoneId.systemDefault()).plusHours(1).truncatedTo(ChronoUnit.MINUTES)
-        _state.update {
-            it.copy(
+        _state.update { current ->
+            val target = ScheduleStateLogic.quickInOneHour(current.timezoneId)
+            current.copy(
                 dateUtcMillis = TimeUtils.localDateToUtcMillis(target.toLocalDate()),
                 hour = target.hour,
                 minute = target.minute,
@@ -399,11 +428,9 @@ class ScheduleViewModel(
     }
 
     fun applyQuickTonight8Pm() {
-        val now = LocalDateTime.now(ZoneId.systemDefault())
-        val tonight = now.toLocalDate().atTime(20, 0)
-        val target = if (tonight.isAfter(now)) tonight else tonight.plusDays(1)
-        _state.update {
-            it.copy(
+        _state.update { current ->
+            val target = ScheduleStateLogic.quickTonight8Pm(current.timezoneId)
+            current.copy(
                 dateUtcMillis = TimeUtils.localDateToUtcMillis(target.toLocalDate()),
                 hour = 20,
                 minute = 0,
@@ -415,9 +442,9 @@ class ScheduleViewModel(
     }
 
     fun applyQuickTomorrow7Am() {
-        val target = LocalDate.now(ZoneId.systemDefault()).plusDays(1)
-        _state.update {
-            it.copy(
+        _state.update { current ->
+            val target = ScheduleStateLogic.quickTomorrow7Am(current.timezoneId)
+            current.copy(
                 dateUtcMillis = TimeUtils.localDateToUtcMillis(target),
                 hour = 7,
                 minute = 0,
@@ -460,11 +487,17 @@ class ScheduleViewModel(
 
     fun updateRepeatUnit(unit: RepeatUnit) {
         _state.update { current ->
+            if (current.repeatUnit == unit && !current.useCompoundInterval) return@update current
             val startDate = TimeUtils.utcMillisToLocalDate(current.dateUtcMillis)
-            val days = if (unit == RepeatUnit.WEEKS && current.selectedDays.isEmpty()) {
-                setOf(startDate.dayOfWeek.value)
-            } else {
-                current.selectedDays
+            val days = when {
+                unit == RepeatUnit.WEEKS -> current.selectedDays.ifEmpty { setOf(startDate.dayOfWeek.value) }
+                current.repeatUnit == RepeatUnit.WEEKS -> emptySet()
+                else -> current.selectedDays
+            }
+            val filterEnabled = when {
+                unit == RepeatUnit.WEEKS -> false
+                current.repeatUnit == RepeatUnit.WEEKS -> false
+                else -> current.customWeekdayFilterEnabled
             }
             val months = if ((unit == RepeatUnit.YEARS || unit == RepeatUnit.DECADES) && current.selectedMonths.isEmpty()) {
                 setOf(startDate.monthValue)
@@ -479,6 +512,7 @@ class ScheduleViewModel(
             current.copy(
                 repeatUnit = unit,
                 selectedDays = days,
+                customWeekdayFilterEnabled = filterEnabled,
                 selectedMonths = months,
                 monthDays = mDays,
                 useCompoundInterval = false,
@@ -490,12 +524,19 @@ class ScheduleViewModel(
 
     fun applyCustomPreset(interval: Int, unit: RepeatUnit) {
         val clamped = interval.coerceIn(1, RecurrenceRule.maxIntervalFor(unit))
-        _state.update {
-            it.copy(
+        _state.update { current ->
+            val startDate = TimeUtils.utcMillisToLocalDate(current.dateUtcMillis)
+            current.copy(
                 type = ScheduleType.CUSTOM,
                 repeatInterval = clamped,
                 repeatIntervalText = clamped.toString(),
                 repeatUnit = unit,
+                selectedDays = if (unit == RepeatUnit.WEEKS) {
+                    current.selectedDays.ifEmpty { setOf(startDate.dayOfWeek.value) }
+                } else {
+                    emptySet()
+                },
+                customWeekdayFilterEnabled = false,
                 useCompoundInterval = false,
                 isDirty = true
             )
@@ -524,13 +565,27 @@ class ScheduleViewModel(
     fun toggleDay(day: Int) {
         _state.update { current ->
             val days = if (day in current.selectedDays) current.selectedDays - day else current.selectedDays + day
-            current.copy(selectedDays = days, noDaysSelected = false, isDirty = true)
+            val filterOn = current.type == ScheduleType.CUSTOM && current.repeatUnit != RepeatUnit.WEEKS && days.isNotEmpty()
+            current.copy(
+                selectedDays = days,
+                customWeekdayFilterEnabled = filterOn,
+                noDaysSelected = false,
+                isDirty = true
+            )
         }
         recomputePreview()
     }
 
     fun setWeekdaysPreset(days: Set<Int>) {
-        _state.update { it.copy(selectedDays = days, noDaysSelected = false, isDirty = true) }
+        _state.update { current ->
+            val filterOn = current.type == ScheduleType.CUSTOM && current.repeatUnit != RepeatUnit.WEEKS && days.isNotEmpty()
+            current.copy(
+                selectedDays = days,
+                customWeekdayFilterEnabled = filterOn,
+                noDaysSelected = false,
+                isDirty = true
+            )
+        }
         recomputePreview()
     }
 
@@ -939,101 +994,7 @@ class ScheduleViewModel(
         return startDate.atTime(startTime).atZone(zone).toInstant()
     }
 
-    private fun buildRule(s: ScheduleUiState): RecurrenceRule {
-        val startDate = TimeUtils.utcMillisToLocalDate(s.dateUtcMillis)
-        val startTime = LocalTime.of(s.hour.coerceIn(0, 23), s.minute.coerceIn(0, 59), s.second.coerceIn(0, 59))
-        val endDateIso = if (s.endType == EndType.ON_DATE) {
-            TimeUtils.utcMillisToLocalDate(s.endDateUtcMillis).toString()
-        } else null
-        val endCount = if (s.endType == EndType.AFTER_COUNT) s.endAfterCount else null
-
-        val timeWindow = if (s.timeWindowEnabled) {
-            TimeWindow(
-                startTime = s.timeWindowStart,
-                endTime = s.timeWindowEnd,
-                mode = s.timeWindowMode
-            )
-        } else null
-
-        if (s.type != ScheduleType.CUSTOM) {
-            val base = RecurrenceRule.forPreset(
-                scheduleType = s.type,
-                weekdays = s.selectedDays,
-                endType = s.endType,
-                endDateIso = endDateIso,
-                endAfterCount = endCount,
-                zoneId = s.timezoneId,
-                anchorDate = startDate,
-                anchorTime = startTime
-            )
-            return base.copy(
-                calendar = base.calendar.copy(
-                    timesOfDay = if (s.timesOfDay.size > 1) s.timesOfDay else base.calendar.timesOfDay,
-                    weekStart = s.weekStart
-                ),
-                timeWindow = timeWindow,
-                excludedDates = s.excludedDates,
-                excludedDateRanges = s.excludedDateRanges,
-                excludedWeekdays = s.excludedWeekdays.sorted(),
-                missedPolicy = s.missedPolicy
-            )
-        }
-
-        val compound = if (s.useCompoundInterval) {
-            val h = s.compoundHoursText.trim().toIntOrNull() ?: -1
-            val m = s.compoundMinutesText.trim().toIntOrNull() ?: -1
-            val sec = s.compoundSecondsText.trim().toIntOrNull() ?: -1
-            CompoundInterval(h, m, sec)
-        } else null
-
-        val isElapsed = (compound?.isActive == true) || s.repeatUnit.isElapsedTime
-        val effectiveOrdinal = if (s.monthlyPattern == MonthlyPatternType.ORDINAL_WEEKDAY) {
-            listOf(OrdinalWeekday(s.ordinalValue, s.ordinalWeekday))
-        } else emptyList()
-
-        val calendar = CalendarRule(
-            weekdays = when {
-                s.repeatUnit == RepeatUnit.WEEKS || s.selectedDays.size in 1..6 -> s.selectedDays.sorted()
-                else -> emptyList()
-            },
-            monthlyPattern = if (s.repeatUnit == RepeatUnit.MONTHS || s.repeatUnit == RepeatUnit.YEARS || s.repeatUnit == RepeatUnit.DECADES) {
-                s.monthlyPattern
-            } else null,
-            monthDays = if (s.repeatUnit == RepeatUnit.MONTHS || s.repeatUnit == RepeatUnit.YEARS || s.repeatUnit == RepeatUnit.DECADES) {
-                s.monthDays.ifEmpty { setOf(startDate.dayOfMonth) }.sorted()
-            } else emptyList(),
-            months = if (s.repeatUnit == RepeatUnit.YEARS || s.repeatUnit == RepeatUnit.DECADES) {
-                s.selectedMonths.ifEmpty { setOf(startDate.monthValue) }.sorted()
-            } else emptyList(),
-            ordinalWeekdays = effectiveOrdinal,
-            specificDates = s.specificDates,
-            timesOfDay = if (isElapsed) emptyList() else s.timesOfDay.ifEmpty {
-                listOf(TimeUtils.formatTimeValue(startTime))
-            },
-            weekStart = s.weekStart,
-            missingDayPolicy = s.missingDayPolicy,
-            leapDayPolicy = s.leapDayPolicy
-        )
-
-        return RecurrenceRule(
-            type = if (isElapsed) RecurrenceRuleType.INTERVAL else RecurrenceRuleType.CALENDAR,
-            intervalValue = s.repeatInterval.coerceAtLeast(1),
-            intervalUnit = s.repeatUnit,
-            compoundInterval = compound,
-            calendar = calendar,
-            timezone = s.timezoneId,
-            timeWindow = timeWindow,
-            excludedDates = s.excludedDates,
-            excludedDateRanges = s.excludedDateRanges,
-            excludedWeekdays = s.excludedWeekdays.sorted(),
-            missedPolicy = s.missedPolicy,
-            end = RecurrenceEnd(
-                type = s.endType,
-                untilDateIso = endDateIso,
-                count = endCount
-            )
-        )
-    }
+    private fun buildRule(s: ScheduleUiState): RecurrenceRule = ScheduleStateLogic.buildRule(s)
 
     private fun scheduleSignature(s: ScheduleUiState): String {
         val anchor = buildAnchorInstant(s).toEpochMilli()
@@ -1084,6 +1045,10 @@ class ScheduleViewModel(
             rule = rule
         )
 
+        val effectiveFired = ScheduleStateLogic.effectiveFiredCountForPreview(
+            state = current,
+            currentSignature = scheduleSignature(current)
+        )
         val upcoming = if (validation.isValid) {
             SchedulePreviewGenerator.generateUpcomingPreview(
                 startAnchor = startAnchor,
@@ -1091,7 +1056,7 @@ class ScheduleViewModel(
                 rule = rule,
                 from = if (current.type == ScheduleType.ONCE) startAnchor else now,
                 limit = 10,
-                firedCount = 0
+                firedCount = effectiveFired
             )
         } else {
             emptyList()
@@ -1139,5 +1104,137 @@ class ScheduleViewModel(
 
     companion object {
         private const val TAG = "ScheduleViewModel"
+    }
+}
+
+/**
+ * Pure JVM-testable state mapping logic shared by ScheduleViewModel and unit tests.
+ */
+object ScheduleStateLogic {
+    fun parseCompoundField(raw: String): Int {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return 0
+        val parsed = trimmed.toIntOrNull() ?: return -1
+        return if (parsed >= 0) parsed else -1
+    }
+
+    fun quickInOneHour(timezoneId: String, nowInstant: Instant = Instant.now()): LocalDateTime =
+        nowInstant.atZone(TimeUtils.safeZoneId(timezoneId)).toLocalDateTime()
+            .plusHours(1)
+            .truncatedTo(ChronoUnit.MINUTES)
+
+    fun quickTonight8Pm(timezoneId: String, nowInstant: Instant = Instant.now()): LocalDateTime {
+        val now = nowInstant.atZone(TimeUtils.safeZoneId(timezoneId)).toLocalDateTime()
+        val tonight = now.toLocalDate().atTime(20, 0)
+        return if (tonight.isAfter(now)) tonight else tonight.plusDays(1)
+    }
+
+    fun quickTomorrow7Am(timezoneId: String, nowInstant: Instant = Instant.now()): LocalDate =
+        nowInstant.atZone(TimeUtils.safeZoneId(timezoneId)).toLocalDate().plusDays(1)
+
+    fun effectiveFiredCountForPreview(state: ScheduleUiState, currentSignature: String): Int {
+        val isUnchangedSeries = state.reelId != null && state.originalScheduleSignature == currentSignature
+        return if (isUnchangedSeries) state.firedCount else 0
+    }
+
+    fun buildRule(s: ScheduleUiState): RecurrenceRule {
+        val startDate = TimeUtils.utcMillisToLocalDate(s.dateUtcMillis)
+        val startTime = LocalTime.of(s.hour.coerceIn(0, 23), s.minute.coerceIn(0, 59), s.second.coerceIn(0, 59))
+        val endDateIso = if (s.endType == EndType.ON_DATE) {
+            TimeUtils.utcMillisToLocalDate(s.endDateUtcMillis).toString()
+        } else null
+        val endCount = if (s.endType == EndType.AFTER_COUNT) s.endAfterCount else null
+
+        val timeWindow = if (s.timeWindowEnabled) {
+            TimeWindow(
+                startTime = s.timeWindowStart,
+                endTime = s.timeWindowEnd,
+                mode = s.timeWindowMode
+            )
+        } else null
+
+        if (s.type != ScheduleType.CUSTOM) {
+            val base = RecurrenceRule.forPreset(
+                scheduleType = s.type,
+                weekdays = s.selectedDays,
+                endType = s.endType,
+                endDateIso = endDateIso,
+                endAfterCount = endCount,
+                zoneId = s.timezoneId,
+                anchorDate = startDate,
+                anchorTime = startTime
+            )
+            return base.copy(
+                calendar = base.calendar.copy(
+                    timesOfDay = if (s.timesOfDay.size > 1) s.timesOfDay else base.calendar.timesOfDay,
+                    weekStart = s.weekStart
+                ),
+                timeWindow = timeWindow,
+                excludedDates = s.excludedDates,
+                excludedDateRanges = s.excludedDateRanges,
+                excludedWeekdays = s.excludedWeekdays.sorted(),
+                missedPolicy = s.missedPolicy
+            )
+        }
+
+        val compound = if (s.useCompoundInterval) {
+            CompoundInterval(
+                hours = parseCompoundField(s.compoundHoursText),
+                minutes = parseCompoundField(s.compoundMinutesText),
+                seconds = parseCompoundField(s.compoundSecondsText)
+            )
+        } else null
+
+        val isElapsed = (compound?.isActive == true) || s.repeatUnit.isElapsedTime
+        val usesMonthOrYearPattern = s.repeatUnit == RepeatUnit.MONTHS ||
+            s.repeatUnit == RepeatUnit.YEARS ||
+            s.repeatUnit == RepeatUnit.DECADES
+        val effectiveOrdinal = if (usesMonthOrYearPattern && s.monthlyPattern == MonthlyPatternType.ORDINAL_WEEKDAY) {
+            listOf(OrdinalWeekday(s.ordinalValue, s.ordinalWeekday))
+        } else emptyList()
+
+        val effectiveWeekdays = when {
+            s.repeatUnit == RepeatUnit.WEEKS -> s.selectedDays.sorted()
+            s.customWeekdayFilterEnabled && s.selectedDays.size in 1..6 -> s.selectedDays.sorted()
+            else -> emptyList()
+        }
+
+        val calendar = CalendarRule(
+            weekdays = effectiveWeekdays,
+            monthlyPattern = if (usesMonthOrYearPattern) s.monthlyPattern else null,
+            monthDays = if (usesMonthOrYearPattern) {
+                s.monthDays.ifEmpty { setOf(startDate.dayOfMonth) }.sorted()
+            } else emptyList(),
+            months = if (s.repeatUnit == RepeatUnit.YEARS || s.repeatUnit == RepeatUnit.DECADES) {
+                s.selectedMonths.ifEmpty { setOf(startDate.monthValue) }.sorted()
+            } else emptyList(),
+            ordinalWeekdays = effectiveOrdinal,
+            specificDates = s.specificDates,
+            timesOfDay = if (isElapsed) emptyList() else s.timesOfDay.ifEmpty {
+                listOf(TimeUtils.formatTimeValue(startTime))
+            },
+            weekStart = s.weekStart,
+            missingDayPolicy = s.missingDayPolicy,
+            leapDayPolicy = s.leapDayPolicy
+        )
+
+        return RecurrenceRule(
+            type = if (isElapsed) RecurrenceRuleType.INTERVAL else RecurrenceRuleType.CALENDAR,
+            intervalValue = s.repeatInterval.coerceAtLeast(1),
+            intervalUnit = s.repeatUnit,
+            compoundInterval = compound,
+            calendar = calendar,
+            timezone = s.timezoneId,
+            timeWindow = timeWindow,
+            excludedDates = s.excludedDates,
+            excludedDateRanges = s.excludedDateRanges,
+            excludedWeekdays = s.excludedWeekdays.sorted(),
+            missedPolicy = s.missedPolicy,
+            end = RecurrenceEnd(
+                type = s.endType,
+                untilDateIso = endDateIso,
+                count = endCount
+            )
+        )
     }
 }

@@ -224,10 +224,17 @@ object SchedulePreviewGenerator {
 
         val compound = rule.compoundInterval
         if (compound != null && compound.isActive) {
-            return formatIntervalSentence(rule, locale)
+            val baseSentence = formatIntervalSentence(rule, locale).removeSuffix(".")
+            val daySuffix = if (rule.calendar.weekdays.isNotEmpty()) {
+                " on ${formatWeekdayList(rule.calendar.weekdays, locale)}"
+            } else ""
+            return "$baseSentence$daySuffix."
         }
 
         val n = rule.intervalValue.coerceAtLeast(1)
+        if (rule.intervalUnit == RepeatUnit.DAYS && n == 1 && rule.calendar.weekdays.isNotEmpty()) {
+            return "Repeats on ${formatWeekdayList(rule.calendar.weekdays, locale)}$timesSuffix."
+        }
         val unitText = if (n == 1) rule.intervalUnit.singular else rule.intervalUnit.label.lowercase(locale)
         val prefix = if (n == 1) "Repeats every ${rule.intervalUnit.singular}" else "Repeats every $n $unitText"
 

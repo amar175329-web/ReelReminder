@@ -277,7 +277,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     done = next == 0L
                 )
                 if (next > 0L) {
-                    scheduler.schedule(reel.copy(nextTriggerAt = next, firedCount = newFired), next)
+                    scheduler.schedule(
+                        reel.copy(
+                            nextTriggerAt = next,
+                            firedCount = newFired,
+                            lastOccurrenceAt = occInstant.toEpochMilli()
+                        ),
+                        next
+                    )
                 } else {
                     scheduler.cancel(reel.id)
                 }

@@ -245,10 +245,13 @@ object RecurrenceCalculator {
                 val winEnd = TimeUtils.parseTime(window.endTime) ?: return null
                 if (winStart == winEnd) return null
                 val anchorDate = startAnchor.atZone(zone).toLocalDate()
-                var d = beforeDate
+                val allowedWeekdays = rule.calendar.weekdays.toSet()
+                var d = if (endDate != null && beforeDate.isAfter(endDate)) endDate else beforeDate
                 var guard = 0
                 while (!d.isBefore(anchorDate) && guard++ < MAX_SCAN_STEPS) {
-                    if (!CalendarRuleEvaluator.isDateExcluded(d, rule)) {
+                    val dayAllowed = !CalendarRuleEvaluator.isDateExcluded(d, rule) &&
+                        (allowedWeekdays.isEmpty() || d.dayOfWeek.value in allowedWeekdays)
+                    if (dayAllowed) {
                         val wStartInst = d.atTime(winStart).atZone(zone).toInstant()
                         val wEndInst = if (winStart.isBefore(winEnd)) {
                             d.atTime(winEnd).atZone(zone).toInstant()
@@ -260,7 +263,11 @@ object RecurrenceCalculator {
                             val diffSec = ChronoUnit.SECONDS.between(wStartInst, upper)
                             if (diffSec >= 0L) {
                                 val slot = wStartInst.plusSeconds((diffSec / stepSec) * stepSec)
-                                if (!slot.isBefore(startAnchor) && slot.isBefore(before)) {
+                                val slotDate = slot.atZone(zone).toLocalDate()
+                                if (!slot.isBefore(startAnchor) &&
+                                    slot.isBefore(before) &&
+                                    (endDate == null || !slotDate.isAfter(endDate))
+                                ) {
                                     return enforceMaxCountBefore(startAnchor, scheduleType, rule, slot, maxCount)
                                 }
                             }
@@ -305,12 +312,15 @@ object RecurrenceCalculator {
         var guard = 0
         when (rule.intervalUnit) {
             RepeatUnit.DAYS -> {
+                val allowedWeekdays = rule.calendar.weekdays.toSet()
                 val estDays = ChronoUnit.DAYS.between(anchorDate, beforeDate)
                 if (estDays < 0L) return null
                 var k = estDays / interval
                 while (k >= 0L && guard++ < MAX_SCAN_STEPS) {
                     val d = runCatching { anchorDate.plusDays(Math.multiplyExact(k, interval)) }.getOrNull() ?: return null
-                    if (isCalendarDateAllowed(d, endDate, rule)) {
+                    if (isCalendarDateAllowed(d, endDate, rule) &&
+                        (allowedWeekdays.isEmpty() || d.dayOfWeek.value in allowedWeekdays)
+                    ) {
                         findLatestTimeBefore(d, times, rule, zone, startAnchor, before)?.let {
                             return enforceMaxCountBefore(startAnchor, scheduleType, rule, it, maxCount)
                         }
@@ -461,16 +471,29 @@ object RecurrenceCalculator {
         maxCount: Int?
     ): Instant? {
         if (maxCount == null) return candidate
-        // Ensure candidate itself is within the first `maxCount` occurrences.
-        val limited = upcomingOccurrences(
-            startAnchor = startAnchor,
-            scheduleType = scheduleType,
-            rule = rule,
-            from = startAnchor,
-            limit = maxCount,
-            firedCount = 0
-        )
-        return limited.lastOrNull { !it.isAfter(candidate) }
+        if (maxCount <= 0) return null
+        // Walk forward up to `maxCount` (without upcomingOccurrences' 100-item UI preview cap).
+        var cursor = startAnchor
+        var inclusive = true
+        var lastAllowed: Instant? = null
+        var produced = 0
+        val limit = minOf(maxCount, MAX_SCAN_STEPS)
+        while (produced < limit) {
+            val next = nextOccurrence(
+                startAnchor = startAnchor,
+                scheduleType = scheduleType,
+                rule = rule,
+                after = cursor,
+                inclusive = inclusive,
+                firedCount = produced
+            ) ?: break
+            if (next.isAfter(candidate)) break
+            lastAllowed = next
+            produced++
+            cursor = next
+            inclusive = false
+        }
+        return lastAllowed
     }
 
     private fun nextFromSpecificDates(

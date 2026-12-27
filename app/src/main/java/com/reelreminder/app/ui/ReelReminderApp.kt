@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reelreminder.app.R
 import com.reelreminder.app.ReelReminderApplication
@@ -273,17 +274,20 @@ fun ReelReminderApp(
         viewModel.rescheduleAll()
     }
 
-    // Foreground ticker for accurate sub-minute (seconds) schedules while the app is open.
-    LaunchedEffect(reels) {
+    // Foreground ticker for accurate sub-minute (seconds) schedules while visible in the foreground.
+    val tickerLifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(reels, tickerLifecycleOwner) {
         val hasActiveSubMinute = reels.any { r ->
             !r.done && !r.paused && r.remindEnabled &&
                 r.scheduleType != com.reelreminder.app.data.ScheduleType.ONCE &&
                 com.reelreminder.app.schedule.RecurrenceRule.fromReel(r).isSubMinute()
         }
         if (hasActiveSubMinute) {
-            while (true) {
-                viewModel.tickForegroundSubMinuteReminders()
-                kotlinx.coroutines.delay(1_000L)
+            tickerLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    viewModel.tickForegroundSubMinuteReminders()
+                    kotlinx.coroutines.delay(1_000L)
+                }
             }
         }
     }
