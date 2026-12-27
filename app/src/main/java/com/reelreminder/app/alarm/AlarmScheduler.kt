@@ -17,7 +17,14 @@ class AlarmScheduler(context: Context) {
 
     fun schedule(reel: Reel, triggerAt: Long = reel.nextTriggerAt) {
         if (triggerAt <= 0L) return
-        setAlarm(firePendingIntent(reel.id), triggerAt)
+        val rule = com.reelreminder.app.schedule.RecurrenceRule.fromReel(reel)
+        val minDelay = if (reel.scheduleType != com.reelreminder.app.data.ScheduleType.ONCE && rule.isSubMinute()) {
+            // Avoid infinite sub-minute background wake-up storms; foreground ticker handles exact sub-minute delivery.
+            MIN_SUB_MINUTE_BACKGROUND_DELAY_MS
+        } else {
+            1_000L
+        }
+        setAlarm(firePendingIntent(reel.id), maxOf(triggerAt, System.currentTimeMillis() + minDelay))
     }
 
     fun scheduleSnooze(reelId: Long, triggerAt: Long) {
@@ -94,6 +101,7 @@ class AlarmScheduler(context: Context) {
 
     companion object {
         private const val TEST_REQUEST_CODE = 0x3FFF_FFFE
+        private const val MIN_SUB_MINUTE_BACKGROUND_DELAY_MS = 60_000L
 
         fun requestCode(reelId: Long): Int =
             (reelId xor (reelId ushr 32)).toInt()

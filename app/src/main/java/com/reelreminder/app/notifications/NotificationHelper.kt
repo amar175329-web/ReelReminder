@@ -39,7 +39,8 @@ object NotificationContentFormatter {
     fun format(
         note: String,
         collectionName: String?,
-        platformLabel: String = "Instagram"
+        platformLabel: String = "Instagram",
+        missedCount: Int = 1
     ): NotificationCopy {
         val title = note.trim().ifEmpty { "Time for your saved link" }
         val cleanCollection = collectionName?.trim().orEmpty()
@@ -48,10 +49,15 @@ object NotificationContentFormatter {
         } else {
             "Tap to open in $platformLabel"
         }
-        val body = if (cleanCollection.isEmpty()) {
+        val baseBody = if (cleanCollection.isEmpty()) {
             actionHint
         } else {
             "$cleanCollection · $actionHint"
+        }
+        val body = if (missedCount > 1) {
+            "Missed $missedCount occurrences · $baseBody"
+        } else {
+            baseBody
         }
         return NotificationCopy(title = title, body = body)
     }
@@ -115,7 +121,12 @@ object NotificationHelper {
         }
     }
 
-    fun showReminder(context: Context, reel: Reel, collectionName: String? = null) {
+    fun showReminder(
+        context: Context,
+        reel: Reel,
+        collectionName: String? = null,
+        missedCount: Int = 1
+    ) {
         createChannel(context)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -131,7 +142,7 @@ object NotificationHelper {
         if (!manager.areNotificationsEnabled()) return
 
         val platform = LinkParser.detectPlatform(reel.url)
-        val copy = NotificationContentFormatter.format(reel.note, collectionName, platform.label)
+        val copy = NotificationContentFormatter.format(reel.note, collectionName, platform.label, missedCount)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_reel)

@@ -44,7 +44,11 @@ class Task3Round1Test {
     @Test
     fun bootReceiverAndRescheduleAllMarkExpiredRemindersDone() {
         val boot = readSource("src/main/java/com/reelreminder/app/alarm/BootReceiver.kt")
-        assertTrue("BootReceiver must call markFiredOnce when next <= 0L", boot.contains("markFiredOnce(reel.id)"))
+        assertTrue(
+            "BootReceiver must mark expired reminders done without logging watch",
+            boot.contains("markFiredOnce(reel.id)") ||
+                (boot.contains("recordOccurrenceAndNext(") && boot.contains("done = true"))
+        )
         val vm = readSource("src/main/java/com/reelreminder/app/ui/AppViewModel.kt")
         assertTrue("AppViewModel.rescheduleAll must call markFiredOnce when next <= 0L", vm.contains("markFiredOnce(reel.id)"))
     }

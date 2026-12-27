@@ -60,6 +60,26 @@ interface ReelDao {
     @Query(
         """
         UPDATE reels
+        SET lastOccurrenceAt = :lastOccurrenceAt,
+            firedCount = :firedCount,
+            nextTriggerAt = :nextTriggerAt,
+            done = :done,
+            updatedAt = :updatedAt
+        WHERE id = :id
+        """
+    )
+    suspend fun recordOccurrenceAndNext(
+        id: Long,
+        lastOccurrenceAt: Long,
+        firedCount: Int,
+        nextTriggerAt: Long,
+        done: Boolean,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    @Query(
+        """
+        UPDATE reels
         SET metaTitle = :title,
             metaAuthor = :author,
             metaDescription = :description,

@@ -8,7 +8,8 @@ import com.reelreminder.app.ReelReminderApplication
 import com.reelreminder.app.cloud.CloudBackupScheduler
 import com.reelreminder.app.data.ScheduleType
 import com.reelreminder.app.notifications.NotificationHelper
-import com.reelreminder.app.util.NextTriggerCalculator
+import com.reelreminder.app.schedule.RecurrenceCalculator
+import com.reelreminder.app.schedule.RecurrenceRule
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,12 +47,32 @@ class AlarmReceiver : BroadcastReceiver() {
 
                 if (reel.done) return@launch
 
+                // Dedupe: never double-deliver the exact same occurrence timestamp.
+                val expectedOccurrence = reel.nextTriggerAt
+                if (expectedOccurrence > 0L && reel.lastOccurrenceAt == expectedOccurrence) {
+                    return@launch
+                }
+
+                val now = Instant.now()
+                val occurrenceInstant = if (expectedOccurrence > 0L) {
+                    Instant.ofEpochMilli(expectedOccurrence)
+                } else {
+                    now
+                }
+                val newFiredCount = reel.firedCount + 1
+
                 runCatching { NotificationHelper.showReminder(context, reel, collectionName) }
 
                 when (reel.scheduleType) {
                     ScheduleType.ONCE -> {
                         // Issue 30: Firing a one-time reminder does NOT count as watched.
-                        app.repository.markFiredOnce(reel.id)
+                        app.repository.recordOccurrenceAndNext(
+                            id = reel.id,
+                            lastOccurrenceAt = occurrenceInstant.toEpochMilli(),
+                            firedCount = newFiredCount,
+                            nextTriggerAt = 0L,
+                            done = true
+                        )
                         CloudBackupScheduler.enqueueIfEnabled(app)
                     }
 
@@ -60,23 +81,44 @@ class AlarmReceiver : BroadcastReceiver() {
                     ScheduleType.MONTHLY,
                     ScheduleType.YEARLY,
                     ScheduleType.CUSTOM -> {
-                        val updatedReel = reel.copy(firedCount = reel.firedCount + 1)
-                        val scheduledBase = maxOf(
-                            System.currentTimeMillis(),
-                            reel.nextTriggerAt
-                        )
-                        val next = NextTriggerCalculator.nextAfter(
-                            reel = updatedReel,
-                            from = Instant.ofEpochMilli(scheduledBase).plusSeconds(1)
-                        )
+                        val zone = RecurrenceRule.resolveZone(reel)
+                        val rule = RecurrenceRule.fromReel(reel, defaultZone = zone)
+                        val anchor = RecurrenceRule.resolveAnchorInstant(reel, fallback = occurrenceInstant, zone = zone)
+                        // Keep phase anchored to startAnchor while advancing past current time to prevent backlog storms.
+                        val afterInstant = if (now.isAfter(occurrenceInstant)) now else occurrenceInstant
+                        val next = RecurrenceCalculator.nextOccurrence(
+                            startAnchor = anchor,
+                            scheduleType = reel.scheduleType,
+                            rule = rule,
+                            after = afterInstant,
+                            inclusive = false,
+                            firedCount = newFiredCount
+                        )?.toEpochMilli() ?: 0L
+
                         if (next > 0L) {
-                            app.repository.update(updatedReel.copy(nextTriggerAt = next))
+                            app.repository.recordOccurrenceAndNext(
+                                id = reel.id,
+                                lastOccurrenceAt = occurrenceInstant.toEpochMilli(),
+                                firedCount = newFiredCount,
+                                nextTriggerAt = next,
+                                done = false
+                            )
                             AlarmScheduler(context).schedule(
-                                reel = updatedReel.copy(nextTriggerAt = next),
+                                reel = reel.copy(
+                                    firedCount = newFiredCount,
+                                    lastOccurrenceAt = occurrenceInstant.toEpochMilli(),
+                                    nextTriggerAt = next
+                                ),
                                 triggerAt = next
                             )
                         } else {
-                            app.repository.update(updatedReel.copy(done = true, nextTriggerAt = 0L))
+                            app.repository.recordOccurrenceAndNext(
+                                id = reel.id,
+                                lastOccurrenceAt = occurrenceInstant.toEpochMilli(),
+                                firedCount = newFiredCount,
+                                nextTriggerAt = 0L,
+                                done = true
+                            )
                         }
                         CloudBackupScheduler.enqueueIfEnabled(app)
                     }

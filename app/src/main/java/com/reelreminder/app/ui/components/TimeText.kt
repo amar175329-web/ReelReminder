@@ -50,13 +50,13 @@ fun formatDateLabel(date: LocalDate): String = remember(date) {
 }
 
 @Composable
-fun formatTimeOfDay(hour: Int, minute: Int): String {
+fun formatTimeOfDay(hour: Int, minute: Int, second: Int = 0): String {
     val context = LocalContext.current
-    return remember(hour, minute, context) {
+    return remember(hour, minute, second, context) {
         val calendar = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
+            set(Calendar.SECOND, second)
             set(Calendar.MILLISECOND, 0)
         }
         AndroidDateFormat.getTimeFormat(context).format(calendar.time)
@@ -64,26 +64,5 @@ fun formatTimeOfDay(hour: Int, minute: Int): String {
 }
 
 @Composable
-fun repeatLabel(reel: Reel): String = when (reel.scheduleType) {
-    ScheduleType.ONCE -> stringResource(R.string.repeat_once)
-    ScheduleType.DAILY -> stringResource(R.string.repeat_daily)
-    ScheduleType.WEEKLY -> {
-        val days = reel.daySet()
-            .sorted()
-            .joinToString(", ") {
-                DayOfWeek.of(it).getDisplayName(TextStyle.SHORT, Locale.getDefault())
-            }
-        if (days.isBlank()) {
-            stringResource(R.string.repeat_weekly)
-        } else {
-            stringResource(R.string.weekly_days, days)
-        }
-    }
-    ScheduleType.MONTHLY -> "Monthly"
-    ScheduleType.YEARLY -> "Yearly"
-    ScheduleType.CUSTOM -> {
-        val n = reel.repeatInterval.coerceAtLeast(1)
-        val u = if (n == 1) reel.repeatUnit.singular else reel.repeatUnit.label.lowercase(Locale.ENGLISH)
-        "Every $n $u"
-    }
-}
+fun repeatLabel(reel: Reel): String =
+    com.reelreminder.app.schedule.SchedulePreviewGenerator.formatShortRepeatLabel(reel)

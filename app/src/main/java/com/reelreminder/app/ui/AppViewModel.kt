@@ -85,6 +85,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val uiMessage: StateFlow<String?> = _uiMessage.asStateFlow()
 
     private var lastDismissedClipboardUrl: String? = null
+    private var foregroundTickJob: kotlinx.coroutines.Job? = null
 
     fun selectTab(tab: AppTab) {
         _currentTab.value = tab
@@ -188,6 +189,99 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             CloudBackupScheduler.enqueueIfEnabled(app)
+        }
+    }
+
+    /**
+     * Skips only the next scheduled date of a recurring reminder without breaking the rest of the series.
+     */
+    fun skipNextOccurrence(reel: Reel) {
+        if (reel.scheduleType == com.reelreminder.app.data.ScheduleType.ONCE || reel.nextTriggerAt <= 0L) return
+        viewModelScope.launch {
+            val latest = repository.get(reel.id) ?: return@launch
+            if (latest.nextTriggerAt <= 0L) return@launch
+            val zone = com.reelreminder.app.schedule.RecurrenceRule.resolveZone(latest)
+            val rule = com.reelreminder.app.schedule.RecurrenceRule.fromReel(latest, defaultZone = zone)
+            val anchor = com.reelreminder.app.schedule.RecurrenceRule.resolveAnchorInstant(latest, zone = zone)
+            val skipDate = Instant.ofEpochMilli(latest.nextTriggerAt).atZone(zone).toLocalDate()
+            val updatedRule = rule.copy(
+                excludedDates = (rule.excludedDates + skipDate.toString()).distinct().sorted()
+            )
+            val updatedJson = com.reelreminder.app.schedule.RecurrenceCodec.encode(updatedRule)
+            val next = com.reelreminder.app.schedule.RecurrenceCalculator.nextOccurrence(
+                startAnchor = anchor,
+                scheduleType = latest.scheduleType,
+                rule = updatedRule,
+                after = Instant.now(),
+                inclusive = false,
+                firedCount = latest.firedCount
+            )?.toEpochMilli() ?: 0L
+            val updatedReel = latest.copy(
+                recurrenceRuleJson = updatedJson,
+                nextTriggerAt = next,
+                done = next == 0L,
+                updatedAt = System.currentTimeMillis()
+            )
+            repository.update(updatedReel)
+            scheduler.cancel(latest.id)
+            if (next > 0L && !updatedReel.paused && updatedReel.remindEnabled) {
+                scheduler.schedule(updatedReel, next)
+            }
+            _uiMessage.value = "Skipped $skipDate"
+            CloudBackupScheduler.enqueueIfEnabled(app)
+        }
+    }
+
+    /**
+     * Fires due active sub-minute repeating reminders while the app is open in the foreground.
+     */
+    fun tickForegroundSubMinuteReminders() {
+        if (foregroundTickJob?.isActive == true) return
+        val now = Instant.now()
+        val nowMs = now.toEpochMilli()
+        val due = reels.value.filter { r ->
+            !r.done && !r.paused && r.remindEnabled &&
+                r.scheduleType != com.reelreminder.app.data.ScheduleType.ONCE &&
+                r.nextTriggerAt in 1L..nowMs &&
+                com.reelreminder.app.schedule.RecurrenceRule.fromReel(r).isSubMinute()
+        }
+        if (due.isEmpty()) return
+        foregroundTickJob = viewModelScope.launch {
+            due.forEach { stale ->
+                val reel = repository.get(stale.id) ?: return@forEach
+                if (reel.done || reel.paused || !reel.remindEnabled) return@forEach
+                if (reel.nextTriggerAt <= 0L || reel.nextTriggerAt > nowMs) return@forEach
+                if (reel.lastOccurrenceAt == reel.nextTriggerAt) return@forEach
+
+                val collectionName = repository.getCategory(reel.categoryId)?.name
+                runCatching { NotificationHelper.showReminder(app, reel, collectionName) }
+
+                val zone = com.reelreminder.app.schedule.RecurrenceRule.resolveZone(reel)
+                val rule = com.reelreminder.app.schedule.RecurrenceRule.fromReel(reel, defaultZone = zone)
+                val anchor = com.reelreminder.app.schedule.RecurrenceRule.resolveAnchorInstant(reel, zone = zone)
+                val occInstant = Instant.ofEpochMilli(reel.nextTriggerAt)
+                val newFired = reel.firedCount + 1
+                val next = com.reelreminder.app.schedule.RecurrenceCalculator.nextOccurrence(
+                    startAnchor = anchor,
+                    scheduleType = reel.scheduleType,
+                    rule = rule,
+                    after = if (now.isAfter(occInstant)) now else occInstant,
+                    inclusive = false,
+                    firedCount = newFired
+                )?.toEpochMilli() ?: 0L
+                repository.recordOccurrenceAndNext(
+                    id = reel.id,
+                    lastOccurrenceAt = occInstant.toEpochMilli(),
+                    firedCount = newFired,
+                    nextTriggerAt = next,
+                    done = next == 0L
+                )
+                if (next > 0L) {
+                    scheduler.schedule(reel.copy(nextTriggerAt = next, firedCount = newFired), next)
+                } else {
+                    scheduler.cancel(reel.id)
+                }
+            }
         }
     }
 
@@ -371,13 +465,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun rescheduleAll() {
         viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            val from = Instant.ofEpochMilli(now).plusSeconds(1)
+            val now = Instant.now()
+            val nowMs = now.toEpochMilli()
             repository.getActive().forEach { reel ->
-                val next = if (reel.nextTriggerAt > now) {
+                val zone = com.reelreminder.app.schedule.RecurrenceRule.resolveZone(reel)
+                val rule = com.reelreminder.app.schedule.RecurrenceRule.fromReel(reel, defaultZone = zone)
+                val anchor = com.reelreminder.app.schedule.RecurrenceRule.resolveAnchorInstant(reel, fallback = now, zone = zone)
+                val next = if (reel.nextTriggerAt > nowMs) {
                     reel.nextTriggerAt
                 } else {
-                    NextTriggerCalculator.nextAfter(reel = reel, from = from)
+                    com.reelreminder.app.schedule.RecurrenceCalculator.nextOccurrence(
+                        startAnchor = anchor,
+                        scheduleType = reel.scheduleType,
+                        rule = rule,
+                        after = now,
+                        inclusive = false,
+                        firedCount = reel.firedCount
+                    )?.toEpochMilli() ?: 0L
                 }
                 if (next > 0L) {
                     if (next != reel.nextTriggerAt) {

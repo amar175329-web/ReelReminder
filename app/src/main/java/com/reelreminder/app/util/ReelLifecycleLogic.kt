@@ -36,17 +36,24 @@ object ReelLifecycleLogic {
             )
         }
         val baseMillis = maxOf(now.toEpochMilli(), reel.nextTriggerAt)
-        val tomorrowStart = Instant.ofEpochMilli(baseMillis)
-            .atZone(zone)
-            .toLocalDate()
-            .plusDays(1)
-            .atStartOfDay(zone)
-            .toInstant()
-        val after = maxOf(
-            Instant.ofEpochMilli(baseMillis).plusSeconds(1),
-            tomorrowStart.minusSeconds(1)
-        )
-        val next = NextTriggerCalculator.nextAfter(reel = reel, from = after, zone = zone)
+        val effectiveZone = com.reelreminder.app.schedule.RecurrenceRule.resolveZone(reel, fallback = zone)
+        val rule = com.reelreminder.app.schedule.RecurrenceRule.fromReel(reel, defaultZone = effectiveZone)
+        val isIntraday = rule.usesElapsedTime() || rule.calendar.timesOfDay.size > 1
+        val after = if (isIntraday) {
+            Instant.ofEpochMilli(baseMillis)
+        } else {
+            val tomorrowStart = Instant.ofEpochMilli(baseMillis)
+                .atZone(effectiveZone)
+                .toLocalDate()
+                .plusDays(1)
+                .atStartOfDay(effectiveZone)
+                .toInstant()
+            maxOf(
+                Instant.ofEpochMilli(baseMillis).plusSeconds(1),
+                tomorrowStart.minusSeconds(1)
+            )
+        }
+        val next = NextTriggerCalculator.nextAfter(reel = reel, from = after, zone = effectiveZone)
         return if (next > 0L && !reel.paused) {
             DoneTransitionResult(
                 newDone = false,

@@ -1,5 +1,6 @@
 package com.reelreminder.app.ui.schedule
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -12,9 +13,29 @@ import com.reelreminder.app.data.Reel
 import com.reelreminder.app.data.ReelRepository
 import com.reelreminder.app.data.RepeatUnit
 import com.reelreminder.app.data.ScheduleType
-import com.reelreminder.app.data.daySet
+import com.reelreminder.app.schedule.CalendarRule
+import com.reelreminder.app.schedule.CompoundInterval
+import com.reelreminder.app.schedule.DateRange
+import com.reelreminder.app.schedule.DeliveryCapabilityReport
+import com.reelreminder.app.schedule.LeapDayPolicy
+import com.reelreminder.app.schedule.MissingDayPolicy
+import com.reelreminder.app.schedule.MissedOccurrencePolicy
+import com.reelreminder.app.schedule.MonthlyPatternType
+import com.reelreminder.app.schedule.OccurrencePreviewItem
+import com.reelreminder.app.schedule.OrdinalWeekday
+import com.reelreminder.app.schedule.PlatformCapabilityChecker
+import com.reelreminder.app.schedule.RecurrenceCalculator
+import com.reelreminder.app.schedule.RecurrenceCodec
+import com.reelreminder.app.schedule.RecurrenceEnd
+import com.reelreminder.app.schedule.RecurrenceRule
+import com.reelreminder.app.schedule.RecurrenceRuleType
+import com.reelreminder.app.schedule.SchedulePreviewGenerator
+import com.reelreminder.app.schedule.ScheduleValidationResult
+import com.reelreminder.app.schedule.ScheduleValidator
+import com.reelreminder.app.schedule.TimeWindow
+import com.reelreminder.app.schedule.TimeWindowMode
+import com.reelreminder.app.schedule.ValidationField
 import com.reelreminder.app.util.LinkParser
-import com.reelreminder.app.util.NextTriggerCalculator
 import com.reelreminder.app.util.OEmbedClient
 import com.reelreminder.app.util.ReelLifecycleLogic
 import com.reelreminder.app.util.TimeUtils
@@ -36,6 +57,11 @@ enum class UrlError {
     INVALID
 }
 
+enum class CustomRepeatTab(val label: String) {
+    REPEAT_EVERY("Repeat Every"),
+    REPEAT_ON("Repeat On")
+}
+
 data class ScheduleUiState(
     val loading: Boolean = true,
     val reelId: Long? = null,
@@ -50,35 +76,78 @@ data class ScheduleUiState(
     val dateUtcMillis: Long = TimeUtils.localDateToUtcMillis(LocalDate.now()),
     val hour: Int = LocalTime.now().plusHours(1).hour,
     val minute: Int = 0,
+    val second: Int = 0,
     val selectedDays: Set<Int> = emptySet(),
+    val customTab: CustomRepeatTab = CustomRepeatTab.REPEAT_EVERY,
     val repeatInterval: Int = 1,
+    val repeatIntervalText: String = "1",
     val repeatUnit: RepeatUnit = RepeatUnit.WEEKS,
+    val useCompoundInterval: Boolean = false,
+    val compoundHoursText: String = "1",
+    val compoundMinutesText: String = "30",
+    val compoundSecondsText: String = "0",
+    // Monthly / Yearly calendar pattern state
+    val monthlyPattern: MonthlyPatternType = MonthlyPatternType.SPECIFIC_DAYS,
+    val monthDays: Set<Int> = emptySet(),
+    val selectedMonths: Set<Int> = emptySet(),
+    val ordinalValue: Int = 1,
+    val ordinalWeekday: Int = 1,
+    val missingDayPolicy: MissingDayPolicy = MissingDayPolicy.LAST_DAY,
+    val leapDayPolicy: LeapDayPolicy = LeapDayPolicy.FEB_28,
+    val specificDates: List<String> = emptyList(),
+    /** Extra/multiple times of day (HH:mm or HH:mm:ss). Empty means single anchor time. */
+    val timesOfDay: List<String> = emptyList(),
+    // Advanced options
+    val advancedExpanded: Boolean = false,
+    val timeWindowEnabled: Boolean = false,
+    val timeWindowStart: String = "09:00",
+    val timeWindowEnd: String = "17:00",
+    val timeWindowMode: TimeWindowMode = TimeWindowMode.ANCHOR,
+    val excludedDates: List<String> = emptyList(),
+    val excludedDateRanges: List<DateRange> = emptyList(),
+    val excludedWeekdays: Set<Int> = emptySet(),
+    val timezoneId: String = ZoneId.systemDefault().id,
+    val missedPolicy: MissedOccurrencePolicy = MissedOccurrencePolicy.CATCH_UP_ONE,
+    val weekStart: Int = 1,
+    // End condition (single source of truth)
     val endType: EndType = EndType.NEVER,
     val endDateUtcMillis: Long = TimeUtils.localDateToUtcMillis(LocalDate.now().plusMonths(3)),
     val endAfterCount: Int = 5,
+    val endAfterCountText: String = "5",
+    // Persisted series metadata
     val paused: Boolean = false,
     val createdAt: Long? = null,
     val syncId: String? = null,
     val originalUrl: String? = null,
+    val originalScheduleSignature: String? = null,
     val firedCount: Int = 0,
+    val lastOccurrenceAt: Long = 0L,
     val metaTitle: String? = null,
     val metaAuthor: String? = null,
     val metaDescription: String? = null,
     val metaThumbnailUrl: String? = null,
     val metaSource: String? = null,
+    // Validation & live preview
     val urlError: UrlError? = null,
     val onceInPast: Boolean = false,
     val noDaysSelected: Boolean = false,
+    val validation: ScheduleValidationResult = ScheduleValidationResult(emptyList()),
     val previewAt: Long? = null,
+    val intervalSentence: String = "",
     val summaryText: String = "",
+    val upcomingPreview: List<OccurrencePreviewItem> = emptyList(),
+    val capabilityReport: DeliveryCapabilityReport? = null,
+    val isDirty: Boolean = false,
     val isSaving: Boolean = false,
     val saved: Boolean = false,
-    val needsExactAlarm: Boolean = false
+    val needsExactAlarm: Boolean = false,
+    val skippedNotice: String? = null
 )
 
 class ScheduleViewModel(
     private val repository: ReelRepository,
     private val scheduler: AlarmScheduler,
+    private val appContext: Context? = null,
     private val onDataChanged: () -> Unit = {}
 ) : ViewModel() {
 
@@ -102,18 +171,24 @@ class ScheduleViewModel(
                     return@launch
                 }
 
-                val time = TimeUtils.parseTime(reel.time) ?: defaultDateTime().toLocalTime()
-                val dateUtcMillis = if (reel.nextTriggerAt > 0) {
-                    TimeUtils.localDateToUtcMillis(TimeUtils.localDateFromEpoch(reel.nextTriggerAt))
-                } else {
-                    TimeUtils.localDateToUtcMillis(defaultDateTime().toLocalDate())
-                }
-                val endDateMillis = reel.endDateIso
+                val zone = RecurrenceRule.resolveZone(reel)
+                val rule = RecurrenceRule.fromReel(reel, defaultZone = zone)
+                val anchorInstant = RecurrenceRule.resolveAnchorInstant(reel, zone = zone)
+                val anchorZdt = anchorInstant.atZone(zone)
+                val parsedTime = TimeUtils.parseTime(reel.time) ?: anchorZdt.toLocalTime()
+                val startDate = anchorZdt.toLocalDate()
+
+                val endDateMillis = (rule.end.untilDateIso ?: reel.endDateIso)
                     ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                     ?.let { TimeUtils.localDateToUtcMillis(it) }
-                    ?: TimeUtils.localDateToUtcMillis(LocalDate.now().plusMonths(3))
+                    ?: TimeUtils.localDateToUtcMillis(startDate.plusMonths(3))
 
-                _state.value = ScheduleUiState(
+                val compound = rule.compoundInterval
+                val firstOrd = rule.calendar.ordinalWeekdays.firstOrNull()
+                val effectiveEndType = if (reel.scheduleType == ScheduleType.ONCE) EndType.NEVER else rule.end.type
+                val effectiveEndCount = (rule.end.count ?: reel.endAfterCount ?: 5).coerceAtLeast(1)
+
+                val loaded = ScheduleUiState(
                     loading = false,
                     reelId = reel.id,
                     url = reel.url,
@@ -123,58 +198,99 @@ class ScheduleViewModel(
                     coverUri = reel.coverUri,
                     remindEnabled = reel.remindEnabled,
                     type = reel.scheduleType,
-                    dateUtcMillis = dateUtcMillis,
-                    hour = time.hour,
-                    minute = time.minute,
-                    selectedDays = reel.daySet(),
-                    repeatInterval = reel.repeatInterval.coerceAtLeast(1),
-                    repeatUnit = reel.repeatUnit,
-                    endType = reel.endType,
+                    dateUtcMillis = TimeUtils.localDateToUtcMillis(startDate),
+                    hour = parsedTime.hour,
+                    minute = parsedTime.minute,
+                    second = parsedTime.second,
+                    selectedDays = rule.calendar.weekdays.toSet(),
+                    repeatInterval = rule.intervalValue.coerceAtLeast(1),
+                    repeatIntervalText = rule.intervalValue.coerceAtLeast(1).toString(),
+                    repeatUnit = rule.intervalUnit,
+                    useCompoundInterval = compound?.isActive == true,
+                    compoundHoursText = (compound?.hours ?: 1).toString(),
+                    compoundMinutesText = (compound?.minutes ?: 30).toString(),
+                    compoundSecondsText = (compound?.seconds ?: 0).toString(),
+                    monthlyPattern = rule.calendar.monthlyPattern
+                        ?: if (rule.calendar.ordinalWeekdays.isNotEmpty()) MonthlyPatternType.ORDINAL_WEEKDAY
+                        else MonthlyPatternType.SPECIFIC_DAYS,
+                    monthDays = rule.calendar.monthDays.ifEmpty { listOf(startDate.dayOfMonth) }.toSet(),
+                    selectedMonths = rule.calendar.months.ifEmpty { listOf(startDate.monthValue) }.toSet(),
+                    ordinalValue = firstOrd?.ordinal ?: 1,
+                    ordinalWeekday = firstOrd?.weekday ?: startDate.dayOfWeek.value,
+                    missingDayPolicy = rule.calendar.missingDayPolicy,
+                    leapDayPolicy = rule.calendar.leapDayPolicy,
+                    specificDates = rule.calendar.specificDates,
+                    timesOfDay = rule.calendar.timesOfDay,
+                    timeWindowEnabled = rule.timeWindow != null,
+                    timeWindowStart = rule.timeWindow?.startTime ?: "09:00",
+                    timeWindowEnd = rule.timeWindow?.endTime ?: "17:00",
+                    timeWindowMode = rule.timeWindow?.mode ?: TimeWindowMode.ANCHOR,
+                    excludedDates = rule.excludedDates,
+                    excludedDateRanges = rule.excludedDateRanges,
+                    excludedWeekdays = rule.excludedWeekdays.toSet(),
+                    timezoneId = zone.id,
+                    missedPolicy = rule.missedPolicy,
+                    weekStart = rule.calendar.weekStart,
+                    endType = effectiveEndType,
                     endDateUtcMillis = endDateMillis,
-                    endAfterCount = (reel.endAfterCount ?: 5).coerceAtLeast(1),
+                    endAfterCount = effectiveEndCount,
+                    endAfterCountText = effectiveEndCount.toString(),
                     paused = reel.paused,
                     createdAt = reel.createdAt,
                     syncId = reel.syncId,
                     originalUrl = reel.url,
                     firedCount = reel.firedCount,
+                    lastOccurrenceAt = reel.lastOccurrenceAt,
                     metaTitle = reel.metaTitle,
                     metaAuthor = reel.metaAuthor,
                     metaDescription = reel.metaDescription,
                     metaThumbnailUrl = reel.metaThumbnailUrl,
-                    metaSource = reel.metaSource
+                    metaSource = reel.metaSource,
+                    isDirty = false
                 )
+                _state.value = loaded.copy(originalScheduleSignature = scheduleSignature(loaded))
             } else {
                 val default = defaultDateTime()
-                _state.value = ScheduleUiState(
+                val defDate = default.toLocalDate()
+                val loaded = ScheduleUiState(
                     loading = false,
                     url = sharedUrl.orEmpty(),
                     categoryId = defaultCategory,
                     type = ScheduleType.ONCE,
-                    dateUtcMillis = TimeUtils.localDateToUtcMillis(default.toLocalDate()),
+                    dateUtcMillis = TimeUtils.localDateToUtcMillis(defDate),
                     hour = default.hour,
                     minute = default.minute,
-                    selectedDays = setOf(default.toLocalDate().dayOfWeek.value),
+                    second = 0,
+                    selectedDays = setOf(defDate.dayOfWeek.value),
+                    monthDays = setOf(defDate.dayOfMonth),
+                    selectedMonths = setOf(defDate.monthValue),
+                    ordinalWeekday = defDate.dayOfWeek.value,
                     repeatInterval = 1,
+                    repeatIntervalText = "1",
                     repeatUnit = RepeatUnit.WEEKS,
                     endType = EndType.NEVER,
-                    endDateUtcMillis = TimeUtils.localDateToUtcMillis(default.toLocalDate().plusMonths(3)),
-                    endAfterCount = 5
+                    endDateUtcMillis = TimeUtils.localDateToUtcMillis(defDate.plusMonths(3)),
+                    endAfterCount = 5,
+                    endAfterCountText = "5",
+                    timezoneId = ZoneId.systemDefault().id,
+                    isDirty = !sharedUrl.isNullOrBlank()
                 )
+                _state.value = loaded
             }
             recomputePreview()
         }
     }
 
     fun updateUrl(value: String) {
-        _state.update { it.copy(url = value, urlError = null) }
+        _state.update { it.copy(url = value, urlError = null, isDirty = true) }
     }
 
     fun updateNote(value: String) {
-        _state.update { it.copy(note = value) }
+        _state.update { it.copy(note = value, isDirty = true) }
     }
 
     fun updateCategory(categoryId: Long) {
-        _state.update { it.copy(categoryId = categoryId) }
+        _state.update { it.copy(categoryId = categoryId, isDirty = true) }
     }
 
     fun updateCoverUri(path: String?) {
@@ -183,12 +299,11 @@ class ScheduleViewModel(
         if (path != null && path != current.originalCoverUri) {
             sessionPickedCovers.add(path)
         }
-        // Only remove superseded covers picked during this unsaved session; never delete originalCoverUri before Save.
         if (previous != null && previous != path && previous != current.originalCoverUri && previous in sessionPickedCovers) {
             com.reelreminder.app.util.CoverStorage.deleteFile(previous)
             sessionPickedCovers.remove(previous)
         }
-        _state.update { it.copy(coverUri = path) }
+        _state.update { it.copy(coverUri = path, isDirty = true) }
     }
 
     fun discardUnsavedCovers() {
@@ -206,7 +321,8 @@ class ScheduleViewModel(
             it.copy(
                 remindEnabled = enabled,
                 onceInPast = if (enabled) it.onceInPast else false,
-                noDaysSelected = if (enabled) it.noDaysSelected else false
+                noDaysSelected = if (enabled) it.noDaysSelected else false,
+                isDirty = true
             )
         }
         recomputePreview()
@@ -214,26 +330,57 @@ class ScheduleViewModel(
 
     fun updateType(type: ScheduleType) {
         _state.update { current ->
+            val startDate = TimeUtils.utcMillisToLocalDate(current.dateUtcMillis)
             current.copy(
                 type = type,
                 noDaysSelected = false,
-                selectedDays = if (type == ScheduleType.WEEKLY && current.selectedDays.isEmpty()) {
-                    setOf(LocalDate.now().dayOfWeek.value)
+                selectedDays = if ((type == ScheduleType.WEEKLY || (type == ScheduleType.CUSTOM && current.repeatUnit == RepeatUnit.WEEKS)) && current.selectedDays.isEmpty()) {
+                    setOf(startDate.dayOfWeek.value)
                 } else {
                     current.selectedDays
-                }
+                },
+                monthDays = if (current.monthDays.isEmpty()) setOf(startDate.dayOfMonth) else current.monthDays,
+                selectedMonths = if (current.selectedMonths.isEmpty()) setOf(startDate.monthValue) else current.selectedMonths,
+                isDirty = true
             )
         }
         recomputePreview()
     }
 
+    fun updateCustomTab(tab: CustomRepeatTab) {
+        _state.update { it.copy(customTab = tab) }
+    }
+
     fun updateDate(dateUtcMillis: Long) {
-        _state.update { it.copy(dateUtcMillis = dateUtcMillis) }
+        _state.update { current ->
+            val newDate = TimeUtils.utcMillisToLocalDate(dateUtcMillis)
+            current.copy(
+                dateUtcMillis = dateUtcMillis,
+                monthDays = if (current.type != ScheduleType.CUSTOM && current.monthDays.size <= 1) setOf(newDate.dayOfMonth) else current.monthDays,
+                selectedMonths = if (current.type != ScheduleType.CUSTOM && current.selectedMonths.size <= 1) setOf(newDate.monthValue) else current.selectedMonths,
+                isDirty = true
+            )
+        }
         recomputePreview()
     }
 
-    fun updateTime(hour: Int, minute: Int) {
-        _state.update { it.copy(hour = hour, minute = minute) }
+    fun updateTime(hour: Int, minute: Int, second: Int = _state.value.second) {
+        val clampedSec = second.coerceIn(0, 59)
+        _state.update { current ->
+            val newPrimary = TimeUtils.formatTimeValue(hour, minute, clampedSec, current.repeatUnit == RepeatUnit.SECONDS)
+            val updatedTimes = if (current.timesOfDay.size <= 1) listOf(newPrimary) else current.timesOfDay
+            current.copy(hour = hour.coerceIn(0, 23), minute = minute.coerceIn(0, 59), second = clampedSec, timesOfDay = updatedTimes, isDirty = true)
+        }
+        recomputePreview()
+    }
+
+    fun updateSecond(second: Int) {
+        val clamped = second.coerceIn(0, 59)
+        _state.update { current ->
+            val newPrimary = TimeUtils.formatTimeValue(current.hour, current.minute, clamped, true)
+            val updatedTimes = if (current.timesOfDay.size <= 1) listOf(newPrimary) else current.timesOfDay
+            current.copy(second = clamped, timesOfDay = updatedTimes, isDirty = true)
+        }
         recomputePreview()
     }
 
@@ -243,7 +390,9 @@ class ScheduleViewModel(
             it.copy(
                 dateUtcMillis = TimeUtils.localDateToUtcMillis(target.toLocalDate()),
                 hour = target.hour,
-                minute = target.minute
+                minute = target.minute,
+                second = 0,
+                isDirty = true
             )
         }
         recomputePreview()
@@ -257,7 +406,9 @@ class ScheduleViewModel(
             it.copy(
                 dateUtcMillis = TimeUtils.localDateToUtcMillis(target.toLocalDate()),
                 hour = 20,
-                minute = 0
+                minute = 0,
+                second = 0,
+                isDirty = true
             )
         }
         recomputePreview()
@@ -269,58 +420,310 @@ class ScheduleViewModel(
             it.copy(
                 dateUtcMillis = TimeUtils.localDateToUtcMillis(target),
                 hour = 7,
-                minute = 0
+                minute = 0,
+                second = 0,
+                isDirty = true
             )
         }
         recomputePreview()
     }
 
-    fun updateRepeatInterval(interval: Int) {
-        _state.update { it.copy(repeatInterval = interval.coerceAtLeast(1)) }
+    fun updateRepeatIntervalText(raw: String) {
+        val unit = _state.value.repeatUnit
+        val (parsed, _) = ScheduleValidator.parseAndValidateInterval(raw, unit)
+        _state.update {
+            it.copy(
+                repeatIntervalText = raw,
+                repeatInterval = parsed ?: it.repeatInterval,
+                useCompoundInterval = false,
+                isDirty = true
+            )
+        }
+        recomputePreview()
+    }
+
+    fun stepRepeatInterval(delta: Int) {
+        val current = _state.value
+        val max = RecurrenceRule.maxIntervalFor(current.repeatUnit)
+        val base = current.repeatIntervalText.trim().toIntOrNull() ?: current.repeatInterval
+        val next = (base + delta).coerceIn(1, max)
+        _state.update {
+            it.copy(
+                repeatInterval = next,
+                repeatIntervalText = next.toString(),
+                useCompoundInterval = false,
+                isDirty = true
+            )
+        }
         recomputePreview()
     }
 
     fun updateRepeatUnit(unit: RepeatUnit) {
-        _state.update { it.copy(repeatUnit = unit) }
-        recomputePreview()
-    }
-
-    fun applyCustomPreset(interval: Int, unit: RepeatUnit) {
-        _state.update {
-            it.copy(
-                type = ScheduleType.CUSTOM,
-                repeatInterval = interval.coerceAtLeast(1),
-                repeatUnit = unit
+        _state.update { current ->
+            val startDate = TimeUtils.utcMillisToLocalDate(current.dateUtcMillis)
+            val days = if (unit == RepeatUnit.WEEKS && current.selectedDays.isEmpty()) {
+                setOf(startDate.dayOfWeek.value)
+            } else {
+                current.selectedDays
+            }
+            val months = if ((unit == RepeatUnit.YEARS || unit == RepeatUnit.DECADES) && current.selectedMonths.isEmpty()) {
+                setOf(startDate.monthValue)
+            } else {
+                current.selectedMonths
+            }
+            val mDays = if ((unit == RepeatUnit.MONTHS || unit == RepeatUnit.YEARS || unit == RepeatUnit.DECADES) && current.monthDays.isEmpty()) {
+                setOf(startDate.dayOfMonth)
+            } else {
+                current.monthDays
+            }
+            current.copy(
+                repeatUnit = unit,
+                selectedDays = days,
+                selectedMonths = months,
+                monthDays = mDays,
+                useCompoundInterval = false,
+                isDirty = true
             )
         }
         recomputePreview()
     }
 
-    fun updateEndType(endType: EndType) {
-        _state.update { it.copy(endType = endType) }
+    fun applyCustomPreset(interval: Int, unit: RepeatUnit) {
+        val clamped = interval.coerceIn(1, RecurrenceRule.maxIntervalFor(unit))
+        _state.update {
+            it.copy(
+                type = ScheduleType.CUSTOM,
+                repeatInterval = clamped,
+                repeatIntervalText = clamped.toString(),
+                repeatUnit = unit,
+                useCompoundInterval = false,
+                isDirty = true
+            )
+        }
         recomputePreview()
     }
 
-    fun updateEndDate(dateUtcMillis: Long) {
-        _state.update { it.copy(endDateUtcMillis = dateUtcMillis) }
+    fun setUseCompoundInterval(enabled: Boolean) {
+        _state.update { it.copy(useCompoundInterval = enabled, isDirty = true) }
         recomputePreview()
     }
 
-    fun updateEndAfterCount(count: Int) {
-        _state.update { it.copy(endAfterCount = count.coerceAtLeast(1)) }
+    fun updateCompoundFields(hours: String, minutes: String, seconds: String) {
+        _state.update {
+            it.copy(
+                useCompoundInterval = true,
+                compoundHoursText = hours,
+                compoundMinutesText = minutes,
+                compoundSecondsText = seconds,
+                isDirty = true
+            )
+        }
         recomputePreview()
     }
 
     fun toggleDay(day: Int) {
         _state.update { current ->
-            val days = if (day in current.selectedDays) {
-                current.selectedDays - day
-            } else {
-                current.selectedDays + day
-            }
-            current.copy(selectedDays = days, noDaysSelected = false)
+            val days = if (day in current.selectedDays) current.selectedDays - day else current.selectedDays + day
+            current.copy(selectedDays = days, noDaysSelected = false, isDirty = true)
         }
         recomputePreview()
+    }
+
+    fun setWeekdaysPreset(days: Set<Int>) {
+        _state.update { it.copy(selectedDays = days, noDaysSelected = false, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateMonthlyPattern(pattern: MonthlyPatternType) {
+        _state.update { it.copy(monthlyPattern = pattern, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun toggleMonthDay(day: Int) {
+        if (day !in 1..31) return
+        _state.update { current ->
+            val next = if (day in current.monthDays) current.monthDays - day else current.monthDays + day
+            val safe = if (next.isEmpty()) setOf(day) else next
+            current.copy(monthDays = safe, isDirty = true)
+        }
+        recomputePreview()
+    }
+
+    fun toggleMonth(month: Int) {
+        if (month !in 1..12) return
+        _state.update { current ->
+            val next = if (month in current.selectedMonths) current.selectedMonths - month else current.selectedMonths + month
+            val safe = if (next.isEmpty()) setOf(month) else next
+            current.copy(selectedMonths = safe, isDirty = true)
+        }
+        recomputePreview()
+    }
+
+    fun updateOrdinal(ordinal: Int, weekday: Int) {
+        _state.update { it.copy(ordinalValue = ordinal, ordinalWeekday = weekday, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateMissingDayPolicy(policy: MissingDayPolicy) {
+        _state.update { it.copy(missingDayPolicy = policy, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateLeapDayPolicy(policy: LeapDayPolicy) {
+        _state.update { it.copy(leapDayPolicy = policy, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun addSpecificDate(dateUtcMillis: Long) {
+        val iso = TimeUtils.utcMillisToLocalDate(dateUtcMillis).toString()
+        _state.update { it.copy(specificDates = (it.specificDates + iso).distinct().sorted(), isDirty = true) }
+        recomputePreview()
+    }
+
+    fun removeSpecificDate(iso: String) {
+        _state.update { it.copy(specificDates = it.specificDates - iso, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun addTimeOfDay(hour: Int, minute: Int, second: Int = 0) {
+        val value = TimeUtils.formatTimeValue(hour, minute, second, _state.value.repeatUnit == RepeatUnit.SECONDS || second != 0)
+        _state.update { current ->
+            val base = if (current.timesOfDay.isEmpty()) {
+                listOf(TimeUtils.formatTimeValue(current.hour, current.minute, current.second, current.repeatUnit == RepeatUnit.SECONDS || current.second != 0))
+            } else {
+                current.timesOfDay
+            }
+            current.copy(timesOfDay = (base + value).distinct().sorted(), isDirty = true)
+        }
+        recomputePreview()
+    }
+
+    fun removeTimeOfDay(value: String) {
+        _state.update { current ->
+            val next = (current.timesOfDay - value).distinct().sorted()
+            current.copy(timesOfDay = next, isDirty = true)
+        }
+        recomputePreview()
+    }
+
+    fun toggleAdvancedExpanded() {
+        _state.update { it.copy(advancedExpanded = !it.advancedExpanded) }
+    }
+
+    fun updateTimeWindowEnabled(enabled: Boolean) {
+        _state.update { it.copy(timeWindowEnabled = enabled, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateTimeWindowStart(value: String) {
+        _state.update { it.copy(timeWindowStart = value, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateTimeWindowEnd(value: String) {
+        _state.update { it.copy(timeWindowEnd = value, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateTimeWindowMode(mode: TimeWindowMode) {
+        _state.update { it.copy(timeWindowMode = mode, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun addExcludedDate(dateUtcMillis: Long) {
+        val iso = TimeUtils.utcMillisToLocalDate(dateUtcMillis).toString()
+        _state.update { it.copy(excludedDates = (it.excludedDates + iso).distinct().sorted(), isDirty = true) }
+        recomputePreview()
+    }
+
+    fun removeExcludedDate(iso: String) {
+        _state.update { it.copy(excludedDates = it.excludedDates - iso, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun addExcludedDateRange(startUtcMillis: Long, endUtcMillis: Long) {
+        val s = TimeUtils.utcMillisToLocalDate(startUtcMillis)
+        val e = TimeUtils.utcMillisToLocalDate(endUtcMillis)
+        val range = if (e.isBefore(s)) DateRange(e.toString(), s.toString()) else DateRange(s.toString(), e.toString())
+        _state.update {
+            it.copy(excludedDateRanges = (it.excludedDateRanges + range).distinct(), isDirty = true)
+        }
+        recomputePreview()
+    }
+
+    fun removeExcludedDateRange(range: DateRange) {
+        _state.update { it.copy(excludedDateRanges = it.excludedDateRanges - range, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun toggleExcludedWeekday(day: Int) {
+        _state.update { current ->
+            val next = if (day in current.excludedWeekdays) current.excludedWeekdays - day else current.excludedWeekdays + day
+            current.copy(excludedWeekdays = next, isDirty = true)
+        }
+        recomputePreview()
+    }
+
+    fun updateTimezone(zoneId: String) {
+        if (runCatching { ZoneId.of(zoneId) }.isFailure) return
+        _state.update { it.copy(timezoneId = zoneId, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateMissedPolicy(policy: MissedOccurrencePolicy) {
+        _state.update { it.copy(missedPolicy = policy, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateEndType(endType: EndType) {
+        _state.update { it.copy(endType = endType, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateEndDate(dateUtcMillis: Long) {
+        _state.update { it.copy(endDateUtcMillis = dateUtcMillis, isDirty = true) }
+        recomputePreview()
+    }
+
+    fun updateEndAfterCountText(raw: String) {
+        val (parsed, _) = ScheduleValidator.parseAndValidateEndCount(raw)
+        _state.update {
+            it.copy(
+                endAfterCountText = raw,
+                endAfterCount = parsed ?: it.endAfterCount,
+                isDirty = true
+            )
+        }
+        recomputePreview()
+    }
+
+    fun updateEndAfterCount(count: Int) {
+        val safe = count.coerceIn(1, ScheduleValidator.MAX_END_COUNT)
+        _state.update { it.copy(endAfterCount = safe, endAfterCountText = safe.toString(), isDirty = true) }
+        recomputePreview()
+    }
+
+    /**
+     * Single-occurrence action inside editor: adds the next scheduled date to excludedDates.
+     */
+    fun skipNextOccurrenceDate() {
+        val current = _state.value
+        val preview = current.previewAt ?: return
+        val zone = TimeUtils.safeZoneId(current.timezoneId)
+        val date = Instant.ofEpochMilli(preview).atZone(zone).toLocalDate()
+        val iso = date.toString()
+        _state.update {
+            it.copy(
+                excludedDates = (it.excludedDates + iso).distinct().sorted(),
+                skippedNotice = "Skipped $iso (save to apply to series).",
+                isDirty = true
+            )
+        }
+        recomputePreview()
+    }
+
+    fun consumeSaved() {
+        _state.update { it.copy(saved = false, skippedNotice = null) }
     }
 
     fun save() {
@@ -335,43 +738,69 @@ class ScheduleViewModel(
             else -> null
         }
 
-        val zone = ZoneId.systemDefault()
         val now = Instant.now()
-        val startDate = TimeUtils.utcMillisToLocalDate(current.dateUtcMillis)
-        val endDate = if (current.endType == EndType.ON_DATE) {
-            TimeUtils.utcMillisToLocalDate(current.endDateUtcMillis)
-        } else {
-            null
-        }
-        val time = LocalTime.of(current.hour, current.minute)
-        val next = if (current.remindEnabled) {
-            NextTriggerCalculator.nextTriggerFor(
-                type = current.type,
-                time = time,
-                days = current.selectedDays,
-                onceDate = startDate,
+        val startAnchor = buildAnchorInstant(current)
+        val rule = buildRule(current)
+
+        val validation = if (current.remindEnabled) {
+            ScheduleValidator.validate(
+                startAnchor = startAnchor,
+                scheduleType = current.type,
+                rule = rule,
                 now = now,
-                zone = zone,
-                repeatInterval = current.repeatInterval,
-                repeatUnit = current.repeatUnit,
-                endType = current.endType,
-                endDate = endDate,
-                endAfterCount = if (current.endType == EndType.AFTER_COUNT) current.endAfterCount else null
+                rawIntervalText = if (current.type == ScheduleType.CUSTOM && !current.useCompoundInterval) {
+                    current.repeatIntervalText
+                } else null,
+                rawEndCountText = if (current.type != ScheduleType.ONCE && current.endType == EndType.AFTER_COUNT) {
+                    current.endAfterCountText
+                } else null
             )
+        } else {
+            ScheduleValidationResult(emptyList())
+        }
+
+        val onceInPast = current.remindEnabled && validation.messageFor(ValidationField.START_TIME) != null
+        val noDays = current.remindEnabled && validation.messageFor(ValidationField.WEEKDAYS) != null
+
+        if (urlError != null || !validation.isValid) {
+            _state.update {
+                it.copy(
+                    urlError = urlError,
+                    validation = validation,
+                    onceInPast = onceInPast,
+                    noDaysSelected = noDays
+                )
+            }
+            return
+        }
+
+        val next = if (current.remindEnabled) {
+            val isUnchangedSeries = current.reelId != null &&
+                current.originalScheduleSignature == scheduleSignature(current)
+            val effectiveFired = if (isUnchangedSeries) current.firedCount else 0
+            RecurrenceCalculator.nextOccurrence(
+                startAnchor = startAnchor,
+                scheduleType = current.type,
+                rule = rule,
+                after = now,
+                inclusive = false,
+                firedCount = effectiveFired
+            )?.toEpochMilli() ?: 0L
         } else {
             0L
         }
 
-        val onceInPast = current.remindEnabled && current.type == ScheduleType.ONCE &&
-            (next == null || next <= now.toEpochMilli())
-        val noDays = current.remindEnabled && current.type == ScheduleType.WEEKLY && current.selectedDays.isEmpty()
-
-        if (urlError != null || onceInPast || noDays || (current.remindEnabled && next == null)) {
+        if (current.remindEnabled && next <= 0L) {
             _state.update {
                 it.copy(
-                    urlError = urlError,
-                    onceInPast = onceInPast,
-                    noDaysSelected = noDays
+                    validation = ScheduleValidationResult(
+                        listOf(
+                            com.reelreminder.app.schedule.ValidationError(
+                                ValidationField.NO_OCCURRENCE,
+                                "No future occurrence exists for this schedule."
+                            )
+                        )
+                    )
                 )
             }
             return
@@ -398,28 +827,37 @@ class ScheduleViewModel(
                     ?: validCategories.firstOrNull()?.id
                     ?: current.categoryId
                 val nowMillis = System.currentTimeMillis()
+                val isUnchangedSeries = current.reelId != null &&
+                    current.originalScheduleSignature == scheduleSignature(current)
+                val includeSeconds = current.second != 0 || rule.requiresSecondsPrecision()
+                val effectiveTime = TimeUtils.formatTimeValue(current.hour, current.minute, current.second, includeSeconds)
+                val serializedRule = if (current.remindEnabled) RecurrenceCodec.encode(rule) else null
+                val endDateIso = if (current.remindEnabled && current.endType == EndType.ON_DATE) {
+                    TimeUtils.utcMillisToLocalDate(current.endDateUtcMillis).toString()
+                } else null
+
                 val reel = Reel(
                     id = current.reelId ?: 0L,
                     url = canonicalUrl,
                     note = current.note.trim(),
                     categoryId = safeCategoryId,
                     scheduleType = current.type,
-                    time = TimeUtils.formatTimeValue(current.hour, current.minute),
-                    daysOfWeek = if (current.type == ScheduleType.WEEKLY) {
+                    time = effectiveTime,
+                    daysOfWeek = if (current.type == ScheduleType.WEEKLY || (current.type == ScheduleType.CUSTOM && current.repeatUnit == RepeatUnit.WEEKS)) {
                         current.selectedDays.sorted().joinToString(",")
-                    } else {
-                        ""
-                    },
-                    nextTriggerAt = next ?: 0L,
+                    } else "",
+                    nextTriggerAt = next,
                     done = false,
                     paused = false,
                     createdAt = current.createdAt ?: nowMillis,
-                    repeatInterval = current.repeatInterval.coerceAtLeast(1),
-                    repeatUnit = current.repeatUnit,
-                    endType = current.endType,
-                    endDateIso = if (current.remindEnabled) endDate?.toString() else null,
-                    endAfterCount = if (current.remindEnabled && current.endType == EndType.AFTER_COUNT) current.endAfterCount else null,
-                    firedCount = current.firedCount,
+                    repeatInterval = if (current.type == ScheduleType.CUSTOM) rule.intervalValue else 1,
+                    repeatUnit = if (current.type == ScheduleType.CUSTOM) rule.intervalUnit else RepeatUnit.DAYS,
+                    endType = if (current.type == ScheduleType.ONCE) EndType.NEVER else current.endType,
+                    endDateIso = endDateIso,
+                    endAfterCount = if (current.remindEnabled && current.type != ScheduleType.ONCE && current.endType == EndType.AFTER_COUNT) {
+                        current.endAfterCount
+                    } else null,
+                    firedCount = if (isUnchangedSeries) current.firedCount else 0,
                     coverUri = current.coverUri,
                     remindEnabled = current.remindEnabled,
                     metaTitle = if (keepMeta) current.metaTitle else null,
@@ -428,7 +866,11 @@ class ScheduleViewModel(
                     metaThumbnailUrl = if (keepMeta) current.metaThumbnailUrl else null,
                     metaSource = if (keepMeta) current.metaSource else null,
                     syncId = current.syncId ?: java.util.UUID.randomUUID().toString(),
-                    updatedAt = nowMillis
+                    updatedAt = nowMillis,
+                    recurrenceRuleJson = serializedRule,
+                    startAnchorAt = if (current.remindEnabled) startAnchor.toEpochMilli() else 0L,
+                    startZoneId = if (current.remindEnabled) rule.timezone else null,
+                    lastOccurrenceAt = if (isUnchangedSeries) current.lastOccurrenceAt else 0L
                 )
 
                 val savedId = if (current.reelId == null) {
@@ -444,7 +886,6 @@ class ScheduleViewModel(
                     return@launch
                 }
 
-                // Clean up replaced/removed original cover and any abandoned picks only AFTER DB save succeeds.
                 val origCover = current.originalCoverUri
                 if (origCover != null && origCover != saved.coverUri) {
                     com.reelreminder.app.util.CoverStorage.deleteFile(origCover)
@@ -465,12 +906,12 @@ class ScheduleViewModel(
                     it.copy(
                         isSaving = false,
                         saved = true,
+                        isDirty = false,
                         needsExactAlarm = saved.remindEnabled && !scheduler.canScheduleExact()
                     )
                 }
                 onDataChanged()
 
-                // Issue 37: Fetch optional preview metadata from official public oEmbed (never blocks save).
                 val urlForMeta = saved.url
                 val idForMeta = saved.id
                 viewModelScope.launch {
@@ -491,8 +932,113 @@ class ScheduleViewModel(
         }
     }
 
-    fun consumeSaved() {
-        _state.update { it.copy(saved = false) }
+    private fun buildAnchorInstant(s: ScheduleUiState): Instant {
+        val zone = TimeUtils.safeZoneId(s.timezoneId)
+        val startDate = TimeUtils.utcMillisToLocalDate(s.dateUtcMillis)
+        val startTime = LocalTime.of(s.hour.coerceIn(0, 23), s.minute.coerceIn(0, 59), s.second.coerceIn(0, 59))
+        return startDate.atTime(startTime).atZone(zone).toInstant()
+    }
+
+    private fun buildRule(s: ScheduleUiState): RecurrenceRule {
+        val startDate = TimeUtils.utcMillisToLocalDate(s.dateUtcMillis)
+        val startTime = LocalTime.of(s.hour.coerceIn(0, 23), s.minute.coerceIn(0, 59), s.second.coerceIn(0, 59))
+        val endDateIso = if (s.endType == EndType.ON_DATE) {
+            TimeUtils.utcMillisToLocalDate(s.endDateUtcMillis).toString()
+        } else null
+        val endCount = if (s.endType == EndType.AFTER_COUNT) s.endAfterCount else null
+
+        val timeWindow = if (s.timeWindowEnabled) {
+            TimeWindow(
+                startTime = s.timeWindowStart,
+                endTime = s.timeWindowEnd,
+                mode = s.timeWindowMode
+            )
+        } else null
+
+        if (s.type != ScheduleType.CUSTOM) {
+            val base = RecurrenceRule.forPreset(
+                scheduleType = s.type,
+                weekdays = s.selectedDays,
+                endType = s.endType,
+                endDateIso = endDateIso,
+                endAfterCount = endCount,
+                zoneId = s.timezoneId,
+                anchorDate = startDate,
+                anchorTime = startTime
+            )
+            return base.copy(
+                calendar = base.calendar.copy(
+                    timesOfDay = if (s.timesOfDay.size > 1) s.timesOfDay else base.calendar.timesOfDay,
+                    weekStart = s.weekStart
+                ),
+                timeWindow = timeWindow,
+                excludedDates = s.excludedDates,
+                excludedDateRanges = s.excludedDateRanges,
+                excludedWeekdays = s.excludedWeekdays.sorted(),
+                missedPolicy = s.missedPolicy
+            )
+        }
+
+        val compound = if (s.useCompoundInterval) {
+            val h = s.compoundHoursText.trim().toIntOrNull() ?: -1
+            val m = s.compoundMinutesText.trim().toIntOrNull() ?: -1
+            val sec = s.compoundSecondsText.trim().toIntOrNull() ?: -1
+            CompoundInterval(h, m, sec)
+        } else null
+
+        val isElapsed = (compound?.isActive == true) || s.repeatUnit.isElapsedTime
+        val effectiveOrdinal = if (s.monthlyPattern == MonthlyPatternType.ORDINAL_WEEKDAY) {
+            listOf(OrdinalWeekday(s.ordinalValue, s.ordinalWeekday))
+        } else emptyList()
+
+        val calendar = CalendarRule(
+            weekdays = when {
+                s.repeatUnit == RepeatUnit.WEEKS || s.selectedDays.size in 1..6 -> s.selectedDays.sorted()
+                else -> emptyList()
+            },
+            monthlyPattern = if (s.repeatUnit == RepeatUnit.MONTHS || s.repeatUnit == RepeatUnit.YEARS || s.repeatUnit == RepeatUnit.DECADES) {
+                s.monthlyPattern
+            } else null,
+            monthDays = if (s.repeatUnit == RepeatUnit.MONTHS || s.repeatUnit == RepeatUnit.YEARS || s.repeatUnit == RepeatUnit.DECADES) {
+                s.monthDays.ifEmpty { setOf(startDate.dayOfMonth) }.sorted()
+            } else emptyList(),
+            months = if (s.repeatUnit == RepeatUnit.YEARS || s.repeatUnit == RepeatUnit.DECADES) {
+                s.selectedMonths.ifEmpty { setOf(startDate.monthValue) }.sorted()
+            } else emptyList(),
+            ordinalWeekdays = effectiveOrdinal,
+            specificDates = s.specificDates,
+            timesOfDay = if (isElapsed) emptyList() else s.timesOfDay.ifEmpty {
+                listOf(TimeUtils.formatTimeValue(startTime))
+            },
+            weekStart = s.weekStart,
+            missingDayPolicy = s.missingDayPolicy,
+            leapDayPolicy = s.leapDayPolicy
+        )
+
+        return RecurrenceRule(
+            type = if (isElapsed) RecurrenceRuleType.INTERVAL else RecurrenceRuleType.CALENDAR,
+            intervalValue = s.repeatInterval.coerceAtLeast(1),
+            intervalUnit = s.repeatUnit,
+            compoundInterval = compound,
+            calendar = calendar,
+            timezone = s.timezoneId,
+            timeWindow = timeWindow,
+            excludedDates = s.excludedDates,
+            excludedDateRanges = s.excludedDateRanges,
+            excludedWeekdays = s.excludedWeekdays.sorted(),
+            missedPolicy = s.missedPolicy,
+            end = RecurrenceEnd(
+                type = s.endType,
+                untilDateIso = endDateIso,
+                count = endCount
+            )
+        )
+    }
+
+    private fun scheduleSignature(s: ScheduleUiState): String {
+        val anchor = buildAnchorInstant(s).toEpochMilli()
+        val ruleJson = RecurrenceCodec.encode(buildRule(s))
+        return "${s.type.name}|$anchor|$ruleJson|${s.remindEnabled}"
     }
 
     private fun recomputePreview() {
@@ -503,7 +1049,11 @@ class ScheduleViewModel(
             _state.update {
                 it.copy(
                     previewAt = null,
+                    intervalSentence = "",
                     summaryText = "Saved without a reminder. You can find it anytime in Vault.",
+                    upcomingPreview = emptyList(),
+                    validation = ScheduleValidationResult(emptyList()),
+                    capabilityReport = null,
                     onceInPast = false,
                     noDaysSelected = false
                 )
@@ -511,48 +1061,57 @@ class ScheduleViewModel(
             return
         }
 
-        val zone = ZoneId.systemDefault()
         val now = Instant.now()
-        val startDate = TimeUtils.utcMillisToLocalDate(current.dateUtcMillis)
-        val endDate = if (current.endType == EndType.ON_DATE) {
-            TimeUtils.utcMillisToLocalDate(current.endDateUtcMillis)
-        } else {
-            null
-        }
-        val time = LocalTime.of(current.hour, current.minute)
-        val preview = NextTriggerCalculator.nextTriggerFor(
-            type = current.type,
-            time = time,
-            days = current.selectedDays,
-            onceDate = startDate,
+        val startAnchor = buildAnchorInstant(current)
+        val rule = buildRule(current)
+        val validation = ScheduleValidator.validate(
+            startAnchor = startAnchor,
+            scheduleType = current.type,
+            rule = rule,
             now = now,
-            zone = zone,
-            repeatInterval = current.repeatInterval,
-            repeatUnit = current.repeatUnit,
-            endType = current.endType,
-            endDate = endDate,
-            endAfterCount = if (current.endType == EndType.AFTER_COUNT) current.endAfterCount else null
+            rawIntervalText = if (current.type == ScheduleType.CUSTOM && !current.useCompoundInterval) {
+                current.repeatIntervalText
+            } else null,
+            rawEndCountText = if (current.type != ScheduleType.ONCE && current.endType == EndType.AFTER_COUNT) {
+                current.endAfterCountText
+            } else null
         )
-        val summary = NextTriggerCalculator.formatSummary(
-            startDate = startDate,
-            time = time,
-            type = current.type,
-            days = current.selectedDays,
-            repeatInterval = current.repeatInterval,
-            repeatUnit = current.repeatUnit,
-            endType = current.endType,
-            endDate = endDate,
-            endAfterCount = if (current.endType == EndType.AFTER_COUNT) current.endAfterCount else null
+
+        val intervalSentence = SchedulePreviewGenerator.formatIntervalSentence(rule)
+        val summary = SchedulePreviewGenerator.formatSummary(
+            startAnchor = startAnchor,
+            scheduleType = current.type,
+            rule = rule
         )
+
+        val upcoming = if (validation.isValid) {
+            SchedulePreviewGenerator.generateUpcomingPreview(
+                startAnchor = startAnchor,
+                scheduleType = current.type,
+                rule = rule,
+                from = if (current.type == ScheduleType.ONCE) startAnchor else now,
+                limit = 10,
+                firedCount = 0
+            )
+        } else {
+            emptyList()
+        }
+
+        val preview = upcoming.firstOrNull()?.instant?.toEpochMilli()
+        val capability = appContext?.let {
+            PlatformCapabilityChecker.inspect(it, current.type, rule)
+        }
 
         _state.update {
             it.copy(
                 previewAt = preview,
+                intervalSentence = intervalSentence,
                 summaryText = summary,
-                onceInPast = current.type == ScheduleType.ONCE &&
-                    (preview == null || preview <= now.toEpochMilli()),
-                noDaysSelected = current.type == ScheduleType.WEEKLY &&
-                    current.selectedDays.isEmpty()
+                upcomingPreview = upcoming,
+                validation = validation,
+                capabilityReport = capability,
+                onceInPast = validation.messageFor(ValidationField.START_TIME) != null,
+                noDaysSelected = validation.messageFor(ValidationField.WEEKDAYS) != null
             )
         }
     }
@@ -572,6 +1131,7 @@ class ScheduleViewModel(
             return ScheduleViewModel(
                 repository = app.repository,
                 scheduler = AlarmScheduler(app),
+                appContext = app.applicationContext,
                 onDataChanged = { CloudBackupScheduler.enqueueIfEnabled(app) }
             ) as T
         }

@@ -224,4 +224,37 @@ class RoomMigrationTest {
             assertTrue("index_deleted_items_entityType_legacyKey" in indexNames(conn, "deleted_items"))
         }
     }
+
+    @Test
+    fun migration1To7AddsUniversalRecurrenceColumnsAndBackfillsAnchor() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { conn ->
+            createV1SchemaAndSeed(conn)
+            val supportDb = jdbcSupportDb(conn)
+            AppDatabase.MIGRATION_1_2.migrate(supportDb)
+            AppDatabase.MIGRATION_2_3.migrate(supportDb)
+            AppDatabase.MIGRATION_3_4.migrate(supportDb)
+            AppDatabase.MIGRATION_4_5.migrate(supportDb)
+            AppDatabase.MIGRATION_5_6.migrate(supportDb)
+            AppDatabase.MIGRATION_6_7.migrate(supportDb)
+
+            val reelCols = tableColumns(conn, "reels")
+            assertTrue(reelCols.containsKey("recurrenceRuleJson"))
+            assertTrue(reelCols.containsKey("startAnchorAt"))
+            assertTrue(reelCols.containsKey("startZoneId"))
+            assertTrue(reelCols.containsKey("lastOccurrenceAt"))
+
+            conn.createStatement().use { st ->
+                st.executeQuery(
+                    "SELECT url, nextTriggerAt, recurrenceRuleJson, startAnchorAt, startZoneId, lastOccurrenceAt FROM `reels` WHERE id = 42"
+                ).use { rs ->
+                    assertTrue(rs.next())
+                    assertEquals("https://www.instagram.com/reel/KeepMe12345/", rs.getString("url"))
+                    assertEquals(null, rs.getString("recurrenceRuleJson"))
+                    assertEquals(rs.getLong("nextTriggerAt"), rs.getLong("startAnchorAt"))
+                    assertEquals(null, rs.getString("startZoneId"))
+                    assertEquals(0L, rs.getLong("lastOccurrenceAt"))
+                }
+            }
+        }
+    }
 }

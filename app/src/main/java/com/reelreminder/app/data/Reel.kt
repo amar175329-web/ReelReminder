@@ -14,11 +14,15 @@ enum class ScheduleType {
     CUSTOM
 }
 
-enum class RepeatUnit(val label: String, val singular: String) {
-    DAYS("Days", "day"),
-    WEEKS("Weeks", "week"),
-    MONTHS("Months", "month"),
-    YEARS("Years", "year")
+enum class RepeatUnit(val label: String, val singular: String, val isElapsedTime: Boolean) {
+    SECONDS("Seconds", "second", true),
+    MINUTES("Minutes", "minute", true),
+    HOURS("Hours", "hour", true),
+    DAYS("Days", "day", false),
+    WEEKS("Weeks", "week", false),
+    MONTHS("Months", "month", false),
+    YEARS("Years", "year", false),
+    DECADES("Decades", "decade", false)
 }
 
 enum class EndType(val label: String) {
@@ -38,7 +42,7 @@ data class Reel(
     val note: String = "",
     val categoryId: Long = 1L,
     val scheduleType: ScheduleType = ScheduleType.ONCE,
-    /** Local wall-clock time in HH:mm form. */
+    /** Local wall-clock time in HH:mm or HH:mm:ss form. */
     val time: String = "09:00",
     /** Comma separated ISO weekday numbers, Monday = 1 ... Sunday = 7. Empty for non-weekly. */
     val daysOfWeek: String = "",
@@ -66,7 +70,15 @@ data class Reel(
     val metaThumbnailUrl: String? = null,
     val metaSource: String? = null,
     val syncId: String = UUID.randomUUID().toString(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    /** Universal Repeat Scheduler (DB v7): structured RFC-5545-aligned recurrence rule JSON. */
+    val recurrenceRuleJson: String? = null,
+    /** Universal Repeat Scheduler (DB v7): original start anchor epoch millis (prevents drift). */
+    val startAnchorAt: Long = 0L,
+    /** Universal Repeat Scheduler (DB v7): IANA ZoneId string for schedule interpretation. */
+    val startZoneId: String? = null,
+    /** Universal Repeat Scheduler (DB v7): last delivered/confirmed occurrence epoch millis (dedupe). */
+    val lastOccurrenceAt: Long = 0L
 )
 
 fun Reel.daySet(): Set<Int> =

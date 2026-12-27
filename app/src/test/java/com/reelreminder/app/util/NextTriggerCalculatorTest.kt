@@ -123,7 +123,7 @@ class NextTriggerCalculatorTest {
         )
         assertTrue(summary.contains("Fri, 27 Nov 2026"))
         assertTrue(summary.contains("8:00 pm"))
-        assertTrue(summary.contains("repeats every 5 years"))
+        assertTrue(summary.contains("Repeats every 5 years"))
         assertTrue(summary.contains("Never ends."))
     }
 

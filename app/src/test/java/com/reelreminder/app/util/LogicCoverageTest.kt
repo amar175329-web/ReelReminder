@@ -80,13 +80,13 @@ class LogicCoverageTest {
     fun formatSummaryCoversAllScheduleAndEndTypes() {
         val d = LocalDate.of(2026, 11, 27)
         val t = LocalTime.of(8, 30)
-        assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.ONCE, emptySet(), 1, RepeatUnit.DAYS, EndType.NEVER, null, null, Locale.ENGLISH).contains("one-time reminder"))
+        assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.ONCE, emptySet(), 1, RepeatUnit.DAYS, EndType.NEVER, null, null, Locale.ENGLISH).contains("One-time reminder", ignoreCase = true))
         assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.DAILY, emptySet(), 1, RepeatUnit.DAYS, EndType.ON_DATE, d.plusDays(10), null, Locale.ENGLISH).contains("Ends on"))
         assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.WEEKLY, setOf(1, 5), 1, RepeatUnit.WEEKS, EndType.AFTER_COUNT, null, 1, Locale.ENGLISH).contains("1 time."))
         assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.WEEKLY, emptySet(), 1, RepeatUnit.WEEKS, EndType.AFTER_COUNT, null, 3, Locale.ENGLISH).contains("3 times."))
-        assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.MONTHLY, emptySet(), 1, RepeatUnit.MONTHS, EndType.NEVER, null, null, Locale.ENGLISH).contains("repeats monthly"))
-        assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.YEARLY, emptySet(), 1, RepeatUnit.YEARS, EndType.NEVER, null, null, Locale.ENGLISH).contains("repeats yearly"))
-        assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.CUSTOM, emptySet(), 1, RepeatUnit.MONTHS, EndType.NEVER, null, null, Locale.ENGLISH).contains("every 1 month"))
+        assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.MONTHLY, emptySet(), 1, RepeatUnit.MONTHS, EndType.NEVER, null, null, Locale.ENGLISH).contains("repeats every month", ignoreCase = true))
+        assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.YEARLY, emptySet(), 1, RepeatUnit.YEARS, EndType.NEVER, null, null, Locale.ENGLISH).contains("repeats every year", ignoreCase = true))
+        assertTrue(NextTriggerCalculator.formatSummary(d, t, ScheduleType.CUSTOM, emptySet(), 1, RepeatUnit.MONTHS, EndType.NEVER, null, null, Locale.ENGLISH).contains("every month", ignoreCase = true))
     }
 
     @Test

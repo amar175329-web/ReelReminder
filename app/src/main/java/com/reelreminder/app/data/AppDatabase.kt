@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Reel::class, Category::class, WatchLog::class, DeletedItem::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -115,6 +115,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reels` ADD COLUMN `recurrenceRuleJson` TEXT")
+                db.execSQL("ALTER TABLE `reels` ADD COLUMN `startAnchorAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `reels` ADD COLUMN `startZoneId` TEXT")
+                db.execSQL("ALTER TABLE `reels` ADD COLUMN `lastOccurrenceAt` INTEGER NOT NULL DEFAULT 0")
+                // Backfill anchor from existing nextTriggerAt where available so existing reminders keep their exact schedule anchor.
+                db.execSQL("UPDATE `reels` SET `startAnchorAt` = `nextTriggerAt` WHERE `startAnchorAt` = 0 AND `nextTriggerAt` > 0")
+            }
+        }
+
         /**
          * Seeds initial default categories synchronously on FIRST database creation only.
          * Never call this from onOpen() — deleted default collections must stay deleted.
@@ -148,7 +159,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "reelreminder.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

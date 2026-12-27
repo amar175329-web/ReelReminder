@@ -136,6 +136,20 @@ class ReelRepository(
     suspend fun updateNextTrigger(id: Long, nextTriggerAt: Long) =
         reelDao.updateNextTrigger(id, nextTriggerAt)
 
+    suspend fun recordOccurrenceAndNext(
+        id: Long,
+        lastOccurrenceAt: Long,
+        firedCount: Int,
+        nextTriggerAt: Long,
+        done: Boolean
+    ) = reelDao.recordOccurrenceAndNext(
+        id = id,
+        lastOccurrenceAt = lastOccurrenceAt,
+        firedCount = firedCount,
+        nextTriggerAt = nextTriggerAt,
+        done = done
+    )
+
     suspend fun updateMetadata(
         id: Long,
         title: String?,

@@ -398,33 +398,17 @@ fun CountdownPill(
 
 fun formatPosterTime(time: String): String {
     val parts = time.split(":")
-    if (parts.size != 2) return time
+    if (parts.size != 2 && parts.size != 3) return time
     val h = parts[0].toIntOrNull() ?: return time
     val m = parts[1]
+    val s = parts.getOrNull(2)
     val displayH = if (h % 12 == 0) 12 else h % 12
     val amPm = if (h < 12) "am" else "pm"
-    return "$displayH:$m $amPm"
+    return if (s != null && s != "00") "$displayH:$m:$s $amPm" else "$displayH:$m $amPm"
 }
 
 fun formatPosterRepeat(reel: Reel): String {
-    if (!reel.remindEnabled) return "Saved only"
-    return when (reel.scheduleType) {
-        ScheduleType.ONCE -> "Once"
-        ScheduleType.DAILY -> "Daily"
-        ScheduleType.WEEKLY -> {
-            val days = reel.daySet().sorted().joinToString(", ") {
-                DayOfWeek.of(it).getDisplayName(TextStyle.SHORT, Locale.getDefault())
-            }
-            if (days.isBlank()) "Weekly" else days
-        }
-        ScheduleType.MONTHLY -> "Monthly"
-        ScheduleType.YEARLY -> "Yearly"
-        ScheduleType.CUSTOM -> {
-            val n = reel.repeatInterval.coerceAtLeast(1)
-            val u = if (n == 1) reel.repeatUnit.singular else reel.repeatUnit.label.lowercase(Locale.ENGLISH)
-            "Every $n $u"
-        }
-    }
+    return com.reelreminder.app.schedule.SchedulePreviewGenerator.formatShortRepeatLabel(reel)
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSparkle(

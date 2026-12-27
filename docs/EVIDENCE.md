@@ -87,3 +87,23 @@
   - New logo pack (`assets/logo_pack/`) wired to header (`app_logo.png`), adaptive icon (`<background>`, `<foreground>`, `<monochrome>` across all densities), monochrome notification icon (`ic_stat_reel.png`), and `site/logo.png`.
   - Issue 32 Instagram embed "View more" overlay: documented as `KNOWN GLITCH` (Meta-controlled `/embed/` HTML; direct Instagram opening is default).
 - **Label:** REAL (code, grep, gitleaks, lint, unit tests, local v6.1 APK build, GitHub Release) | NOT RUN (physical phone screenshots, Vercel deploy)
+
+## Universal Repeat Scheduler — v6.4.0 (`feat/universal-repeat-scheduler`)
+- **Commands:**
+  1. `./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease`
+  2. `apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk`
+  3. `tools/aapt2/aapt2 dump badging app/build/outputs/apk/release/app-release.apk`
+  4. `gitleaks dir -v .`
+  5. `sha256sum app/build/outputs/apk/release/app-release.apk && stat -c "bytes=%s" app/build/outputs/apk/release/app-release.apk`
+- **Date:** 2026-12-27
+- **Environment:** Linux build host, JDK 17 (`/home/ubuntu/.cache/rr-tools/jdk-17.0.21.1+2`), Android SDK (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`), release keystore `$HOME/secure/reelreminder-release.jks`, `gitleaks 8.30.1`.
+- **Output summary:**
+  - `testDebugUnitTest`: 36 suites, 155/155 tests passed, 0 failures, 0 errors, 0 skipped (XMLs dated 2026-12-26 15:28:26 UTC; Gradle UP-TO-DATE on final run). Includes `RecurrenceEngineTest` (22), `RoomMigrationTest` (4), `BackupCodecTest` (5), `NotificationContentFormatterTest` (5), `NextTriggerCalculatorTest` (8), `LogicCoverageTest` (6), `Task3Round1Test` (5).
+  - `lintRelease`: 0 errors, 46 warnings, 0 issues in new/modified schedule, alarm, and notification files.
+  - `assembleRelease`: `BUILD SUCCESSFUL in 13m 37s`.
+  - Release APK: `2,886,712` bytes, SHA-256 `1a628626b87611f3ca42cabdedb93dc412f2602189c6faa158f260d6238cc1a3`.
+  - `apksigner`: `Verifies` (APK Signature Scheme v2), RSA-4096, SHA-256 `bd5afed8577a022281c9b7ba873cb8dd92fa07f46d571a6116a5464655a56e44`, SHA-1 `f68f2b1ddd4806089ded651c25e01214c3b0708f` (matches `v6.2-rc2`, `v6.3-rc1`, `v6.3-rc2`).
+  - `aapt2 dump badging`: `package: name='com.reelreminder.app' versionCode='9' versionName='6.4.0' minSdkVersion='26' targetSdkVersion='36'`.
+  - `gitleaks dir -v .`: scanned 79.07 MB, `no leaks found`.
+  - `adb`: not installed on build server (physical device tests `F1–F8` and `E1–E8` are `NOT RUN`).
+- **Label:** REAL (code, unit tests, lintRelease, signed release APK, apksigner, aapt2, gitleaks) | NOT RUN (physical phone tests, instrumented `androidTest`, live Drive OAuth round-trip, GitHub Release publish, Vercel deploy)

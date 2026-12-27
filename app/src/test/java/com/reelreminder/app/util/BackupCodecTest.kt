@@ -221,4 +221,50 @@ class BackupCodecTest {
         assertEquals(1, secondPass.uniqueReels.size) // empty-link reel has no canonical URL key
         assertEquals(2, secondPass.skippedCount)
     }
+
+    @Test
+    fun roundTripsUniversalRecurrenceFieldsAndDropsCorruptRuleJson() {
+        val rule = com.reelreminder.app.schedule.RecurrenceRule(
+            type = com.reelreminder.app.schedule.RecurrenceRuleType.INTERVAL,
+            intervalValue = 17,
+            intervalUnit = RepeatUnit.SECONDS,
+            timezone = "Asia/Kolkata",
+            excludedDates = listOf("2026-12-31"),
+            end = com.reelreminder.app.schedule.RecurrenceEnd(EndType.AFTER_COUNT, count = 10)
+        )
+        val ruleJson = com.reelreminder.app.schedule.RecurrenceCodec.encode(rule)
+        val reel = Reel(
+            id = 10L,
+            url = "https://www.instagram.com/reel/RepeatRule1/",
+            note = "Universal schedule",
+            scheduleType = ScheduleType.CUSTOM,
+            time = "20:00:15",
+            repeatInterval = 17,
+            repeatUnit = RepeatUnit.SECONDS,
+            endType = EndType.AFTER_COUNT,
+            endAfterCount = 10,
+            recurrenceRuleJson = ruleJson,
+            startAnchorAt = 1798315215000L,
+            startZoneId = "Asia/Kolkata",
+            lastOccurrenceAt = 1798315232000L
+        )
+        val json = BackupCodec.encode(emptyList(), listOf(reel))
+        val decoded = BackupCodec.decode(json)!!
+        assertEquals(1, decoded.reels.size)
+        val r = decoded.reels[0]
+        assertEquals("20:00:15", r.time)
+        assertEquals(RepeatUnit.SECONDS, r.repeatUnit)
+        assertEquals(17, r.repeatInterval)
+        assertEquals(1798315215000L, r.startAnchorAt)
+        assertEquals("Asia/Kolkata", r.startZoneId)
+        assertEquals(1798315232000L, r.lastOccurrenceAt)
+        assertEquals(rule, com.reelreminder.app.schedule.RecurrenceCodec.decode(r.recurrenceRuleJson))
+
+        val corrupt = json.replace(
+            org.json.JSONObject.quote(ruleJson),
+            org.json.JSONObject.quote("{corrupt")
+        )
+        val decodedCorrupt = BackupCodec.decode(corrupt)!!
+        assertNull(decodedCorrupt.reels[0].recurrenceRuleJson)
+    }
 }

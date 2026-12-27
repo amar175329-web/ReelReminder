@@ -98,6 +98,10 @@ object BackupCodec {
                     put("firedCount", r.firedCount)
                     put("createdAt", r.createdAt)
                     put("updatedAt", r.updatedAt)
+                    if (r.recurrenceRuleJson != null) put("recurrenceRuleJson", r.recurrenceRuleJson)
+                    put("startAnchorAt", r.startAnchorAt)
+                    if (r.startZoneId != null) put("startZoneId", r.startZoneId)
+                    put("lastOccurrenceAt", r.lastOccurrenceAt)
                     put("remindEnabled", r.remindEnabled)
                     if (r.metaTitle != null) put("metaTitle", r.metaTitle)
                     if (r.metaAuthor != null) put("metaAuthor", r.metaAuthor)
@@ -219,7 +223,17 @@ object BackupCodec {
                         metaThumbnailUrl = OEmbedParser.sanitizeHttpsUrl(o.optString("metaThumbnailUrl", "")),
                         metaSource = o.optString("metaSource", "").ifBlank { null },
                         syncId = syncId,
-                        updatedAt = o.optLong("updatedAt", 0L).coerceAtLeast(0L)
+                        updatedAt = o.optLong("updatedAt", 0L).coerceAtLeast(0L),
+                        recurrenceRuleJson = o.optString("recurrenceRuleJson", "").ifBlank { null }?.let { raw ->
+                            com.reelreminder.app.schedule.RecurrenceCodec.decode(raw)?.let {
+                                com.reelreminder.app.schedule.RecurrenceCodec.encode(it)
+                            }
+                        },
+                        startAnchorAt = o.optLong("startAnchorAt", 0L).coerceAtLeast(0L),
+                        startZoneId = o.optString("startZoneId", "").trim().takeIf {
+                            it.isNotEmpty() && runCatching { java.time.ZoneId.of(it) }.isSuccess
+                        },
+                        lastOccurrenceAt = o.optLong("lastOccurrenceAt", 0L).coerceAtLeast(0L)
                     )
                 )
             }

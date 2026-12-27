@@ -39,3 +39,14 @@
 | E6 | Check Dark mode: bottom nav active tab, streak chip/stats dialog, Date/Time picker dialogs, duplicate warning banner, and Crash log screen are all readable with good contrast | |
 | E7 | After Google Cloud setup (`docs/GOOGLE_CLOUD_BACKUP_SETUP.md`): Settings > Data & Privacy > Private cloud backup > Connect > Back up now > edit a reel & verify auto-backup > Restore preview (Merge & Replace) > verify deleted items stay deleted and covers restore > Delete cloud backup > Disconnect | |
 | E8 | Confirm `Settings > Reminder health check > Test reminder in 10 seconds` fires after swiping the app away | |
+## v6.4.0 (Universal Repeat Scheduler)
+| # | Step | Report |
+|---|---|---|
+| F1 | Install `v6.4.0` (`versionCode = 9`) in place over `v6.2-rc2` / `v6.3-rc1` / `v6.3-rc2` (same key — do NOT uninstall). Verify existing reminders and collections migrate from DB v6 → v7 cleanly without losing data | |
+| F2 | Create a compound interval reminder (e.g., `1 hr 30 min`) and a calendar reminder (ordinal weekday, e.g., 2nd Tuesday, or last day of month). Verify live summary text and upcoming occurrences preview match expectations | |
+| F3 | Set a sub-minute rule (e.g., every 10 seconds). Verify honest capability banner appears, alerts fire accurately while the app stays open, and no wake-up flood happens when backgrounded | |
+| F4 | Configure an overnight time window (`22:00` → `06:00`) + an excluded date and check the live preview covers next day `00:00–06:00` properly and skips the excluded day | |
+| F5 | Toggle battery optimization / exact alarm permission off and reopen the scheduler sheet; confirm the capability banner displays light/dark contrast-safe warning bullets | |
+| F6 | Edit an active recurring reminder and tap **Skip next occurrence only (keep series)**. Verify the next date moves forward and the rest of the series stays intact | |
+| F7 | Set `If device was off` to `Deliver missed (max 5)`, trigger missed occurrences (or reboot past due time), and confirm 1 rolled-up notification shows `"Missed N occurrences"` instead of spamming multiple alerts | |
+| F8 | Export JSON backup with a custom v6.4 recurrence rule, check timezone + exclusions survive, and re-import on a test run (or inspect JSON) | |

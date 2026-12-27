@@ -46,4 +46,15 @@ class NotificationContentFormatterTest {
         assertEquals("Study tip", copy.title)
         assertEquals("Tap to open in Instagram", copy.body)
     }
+
+    @Test
+    fun prefixesMissedCountWhenMultipleOccurrencesRolledUp() {
+        val copy = NotificationContentFormatter.format(
+            note = "Hydrate",
+            collectionName = "Health",
+            missedCount = 3
+        )
+        assertEquals("Missed 3 occurrences · Health · Tap to open in Instagram", copy.body)
+        assertFalse(copy.body.contains("http"))
+    }
 }

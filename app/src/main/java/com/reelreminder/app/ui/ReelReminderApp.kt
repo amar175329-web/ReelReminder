@@ -273,6 +273,21 @@ fun ReelReminderApp(
         viewModel.rescheduleAll()
     }
 
+    // Foreground ticker for accurate sub-minute (seconds) schedules while the app is open.
+    LaunchedEffect(reels) {
+        val hasActiveSubMinute = reels.any { r ->
+            !r.done && !r.paused && r.remindEnabled &&
+                r.scheduleType != com.reelreminder.app.data.ScheduleType.ONCE &&
+                com.reelreminder.app.schedule.RecurrenceRule.fromReel(r).isSubMinute()
+        }
+        if (hasActiveSubMinute) {
+            while (true) {
+                viewModel.tickForegroundSubMinuteReminders()
+                kotlinx.coroutines.delay(1_000L)
+            }
+        }
+    }
+
     LaunchedEffect(showSheet, session) {
         if (showSheet) {
             scheduleViewModel.start(
@@ -552,18 +567,48 @@ fun ReelReminderApp(
             onUrlChange = scheduleViewModel::updateUrl,
             onNoteChange = scheduleViewModel::updateNote,
             onTypeChange = scheduleViewModel::updateType,
+            onCustomTabChange = scheduleViewModel::updateCustomTab,
             onDateSelected = scheduleViewModel::updateDate,
             onTimeSelected = scheduleViewModel::updateTime,
+            onSecondChange = scheduleViewModel::updateSecond,
             onQuickInOneHour = scheduleViewModel::applyQuickInOneHour,
             onQuickTonight8Pm = scheduleViewModel::applyQuickTonight8Pm,
             onQuickTomorrow7Am = scheduleViewModel::applyQuickTomorrow7Am,
-            onRepeatIntervalChange = scheduleViewModel::updateRepeatInterval,
+            onRepeatIntervalTextChange = scheduleViewModel::updateRepeatIntervalText,
+            onStepInterval = scheduleViewModel::stepRepeatInterval,
             onRepeatUnitChange = scheduleViewModel::updateRepeatUnit,
             onCustomPreset = scheduleViewModel::applyCustomPreset,
+            onToggleCompound = scheduleViewModel::setUseCompoundInterval,
+            onCompoundFieldsChange = scheduleViewModel::updateCompoundFields,
+            onSetWeekdaysPreset = scheduleViewModel::setWeekdaysPreset,
+            onMonthlyPatternChange = scheduleViewModel::updateMonthlyPattern,
+            onToggleMonthDay = scheduleViewModel::toggleMonthDay,
+            onToggleMonth = scheduleViewModel::toggleMonth,
+            onOrdinalChange = scheduleViewModel::updateOrdinal,
+            onMissingDayPolicyChange = scheduleViewModel::updateMissingDayPolicy,
+            onLeapDayPolicyChange = scheduleViewModel::updateLeapDayPolicy,
+            onAddSpecificDate = scheduleViewModel::addSpecificDate,
+            onRemoveSpecificDate = scheduleViewModel::removeSpecificDate,
+            onAddTimeOfDay = scheduleViewModel::addTimeOfDay,
+            onRemoveTimeOfDay = scheduleViewModel::removeTimeOfDay,
+            onToggleAdvancedExpanded = scheduleViewModel::toggleAdvancedExpanded,
+            onTimeWindowEnabled = scheduleViewModel::updateTimeWindowEnabled,
+            onTimeWindowStart = scheduleViewModel::updateTimeWindowStart,
+            onTimeWindowEnd = scheduleViewModel::updateTimeWindowEnd,
+            onTimeWindowMode = scheduleViewModel::updateTimeWindowMode,
+            onAddExcludedDate = scheduleViewModel::addExcludedDate,
+            onRemoveExcludedDate = scheduleViewModel::removeExcludedDate,
+            onAddExcludedRange = scheduleViewModel::addExcludedDateRange,
+            onRemoveExcludedRange = scheduleViewModel::removeExcludedDateRange,
+            onToggleExcludedWeekday = scheduleViewModel::toggleExcludedWeekday,
+            onTimezoneChange = scheduleViewModel::updateTimezone,
+            onMissedPolicyChange = scheduleViewModel::updateMissedPolicy,
             onEndTypeChange = scheduleViewModel::updateEndType,
             onEndDateSelected = scheduleViewModel::updateEndDate,
+            onEndAfterCountTextChange = scheduleViewModel::updateEndAfterCountText,
             onEndAfterCountChange = scheduleViewModel::updateEndAfterCount,
             onToggleDay = scheduleViewModel::toggleDay,
+            onSkipNextDate = scheduleViewModel::skipNextOccurrenceDate,
             onSave = scheduleViewModel::save
         )
     }
